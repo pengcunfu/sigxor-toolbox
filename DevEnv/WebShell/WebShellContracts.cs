@@ -21,7 +21,7 @@ internal sealed class CatalogGroupDto
     public required string Id { get; init; }
     public required string Title { get; init; }
 
-    /// <summary>是否在顶部菜单显示入口；工具目录页签始终显示全部分组。</summary>
+    /// <summary>是否在顶部菜单显示入口；实用工具与系统工具两个一级菜单都为 true。</summary>
     public bool InMenu { get; init; }
 
     public List<CatalogCategoryDto> Categories { get; init; } = [];

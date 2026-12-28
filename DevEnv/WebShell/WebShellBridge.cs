@@ -70,7 +70,6 @@ internal sealed class WebShellBridge : IDisposable
     private static readonly Dictionary<string, string> MigratedToolRoutes = new(StringComparer.OrdinalIgnoreCase)
     {
         ["codec"] = "/tools/codec",
-        ["hash"] = "/tools/hash",
         ["color"] = "/tools/color",
         ["sysinfo"] = "/tools/sysinfo",
         ["startup"] = "/tools/startup",
@@ -94,7 +93,6 @@ internal sealed class WebShellBridge : IDisposable
     private static readonly Dictionary<string, string> MigratedSystemToolRoutes = new(StringComparer.OrdinalIgnoreCase)
     {
         ["hosts_editor"] = "/tools/hosts",
-        ["hash_calculator"] = "/tools/hash",
         ["image_converter"] = "/tools/image",
     };
 
@@ -390,24 +388,6 @@ internal sealed class WebShellBridge : IDisposable
                 };
 
                 return new { ok = result.Ok, text = result.Text, error = result.Error };
-            }
-
-            case "hash.calculate":
-            {
-                (OperationResult result, HashResultView? hash) = await CoreServices.Utility.CalculateHashAsync(
-                    GetString(parameters, "algorithm"),
-                    GetString(parameters, "path"),
-                    GetString(parameters, "text"));
-
-                return new
-                {
-                    ok = result.Ok,
-                    message = result.DisplayMessage,
-                    hash = hash?.Hash,
-                    algorithm = hash?.Algorithm,
-                    fileSize = hash?.FileSize,
-                    elapsedMs = hash?.ElapsedMs ?? 0,
-                };
             }
 
             case "color.convert":
@@ -1508,7 +1488,7 @@ internal sealed class WebShellBridge : IDisposable
         {
             Id = "system",
             Title = "系统工具",
-            InMenu = false,
+            InMenu = true,
             Categories = categories,
         };
     }

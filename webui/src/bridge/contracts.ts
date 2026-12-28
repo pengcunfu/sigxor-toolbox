@@ -36,7 +36,7 @@ export interface CatalogCategory {
 export interface CatalogGroup {
   id: string
   title: string
-  /** 是否在顶部菜单显示入口；工具目录页签始终显示全部分组。 */
+  /** 是否在顶部菜单显示入口；实用工具与系统工具两个一级菜单都为 true。 */
   inMenu: boolean
   categories: CatalogCategory[]
 }
@@ -165,15 +165,6 @@ export interface CodecResult {
   ok: boolean
   text: string
   error: string
-}
-
-export interface HashResult {
-  ok: boolean
-  message: string
-  hash?: string
-  algorithm?: string
-  fileSize?: string
-  elapsedMs: number
 }
 
 export interface ColorResult {
@@ -568,10 +559,6 @@ export interface Api {
       useMilliseconds?: boolean
     }
     result: CodecResult
-  }
-  'hash.calculate': {
-    params: { algorithm: string; path?: string; text?: string }
-    result: HashResult
   }
   'color.convert': {
     params: { hex?: string; r?: number; g?: number; b?: number; a?: number }

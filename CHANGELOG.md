@@ -4,6 +4,14 @@
 
 格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [2.3.27] - 2026-12-28
+
+### Changed
+- 顶部菜单改回 Windows 风格下拉菜单：移除页面级工具目录 `ToolCatalogPage.vue` 与 `/catalog` 路由，工具分组拆成「实用工具」（合并原「系统维护」的监控与系统维护分类）与「系统工具」两个一级下拉菜单，一级菜单展开分类列表并悬停 / 点击展开二级工具子菜单，点击直接进入工具页或运行 Windows 系统工具；「设置」「帮助」排在「熔岩环境」之后；`ToolCatalog.Groups` 合并为单个 `utility` 分组（移除 `maintenance` 分组），`catalog.get` 的 `utility` 与 `system` 分组 `inMenu` 均为 true，`DEVENV_START_PAGE` 的 `tools|builtin|utility|maintenance|system` 回到首页，自检改查顶部两个菜单、二级子菜单与系统维护并入实用工具
+
+### Removed
+- 移除「文件哈希计算器」工具：删除工具目录条目、前端工具页（`HashToolPage.vue`）与路由、bridge 接口 `hash.calculate` 及前端 contracts / mock 定义、系统工具入口 `hash_calculator`，以及 `DevEnv.Core` 的 `HashCalculatorService`、`UtilityService.CalculateHashAsync` 与 `HashResultView`；`--webui-full-check` 同步去掉工具页与文本哈希断言，工具总数更新为 20 个
+
 ## [2.3.25] - 2026-12-23
 
 ### Changed

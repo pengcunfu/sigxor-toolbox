@@ -103,16 +103,6 @@ export function handleMockRequest(request: { id: number; method: string; params?
     case 'codec.convert':
       return { ok: true, text: String(params.input ?? ''), error: '' }
 
-    case 'hash.calculate':
-      return {
-        ok: true,
-        message: '模拟哈希（浏览器）',
-        hash: '0123456789abcdef0123456789abcdef',
-        algorithm: String(params.algorithm ?? 'SHA256'),
-        fileSize: '',
-        elapsedMs: 1,
-      }
-
     case 'color.convert':
       return {
         ok: true,
@@ -785,17 +775,9 @@ function mockCatalog() {
           {
             name: '文件与图像',
             items: [
-              item('hash', '文件哈希计算器', '文件与图像', '计算文件校验值', '#475569', 'tool'),
               item('color', '颜色工具', '文件与图像', 'HEX / RGB / HSL 互转', '#DB2777', 'tool'),
             ],
           },
-        ],
-      },
-      {
-        id: 'maintenance',
-        title: '系统维护',
-        inMenu: false,
-        categories: [
           {
             name: '监控',
             items: [
@@ -816,7 +798,7 @@ function mockCatalog() {
       {
         id: 'system',
         title: '系统工具',
-        inMenu: false,
+        inMenu: true,
         categories: [
           {
             name: '系统管理',

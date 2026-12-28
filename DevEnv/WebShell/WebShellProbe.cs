@@ -82,7 +82,8 @@ public static class WebShellProbe
                     .ToList();
                 Check("顶部菜单分组 >= 1", titles.Count >= 1, string.Join(" / ", titles));
                 Check("实用工具菜单存在", titles.Contains("实用工具"));
-                Check("系统工具菜单已隐藏", !titles.Contains("系统工具"), string.Join(" / ", titles));
+                Check("系统维护已并入实用工具", !titles.Contains("系统维护"), string.Join(" / ", titles));
+                Check("系统工具菜单存在", titles.Contains("系统工具"));
                 Check("内置工具菜单已并入实用工具", !titles.Contains("内置工具"));
             }
 
@@ -192,28 +193,51 @@ public static class WebShellProbe
                 lines.Add($"      screenshot failed: {ex.Message}");
             }
 
-            await window.ExecuteScriptAsync("window.__devenvSetRoute && window.__devenvSetRoute('/catalog/utility');");
-            await Task.Delay(400);
-            string catalogPageJson = Unwrap(await window.ExecuteScriptAsync(
+            await window.ExecuteScriptAsync(
+                "document.querySelector('[data-testid=menu-group-utility]')?.click();");
+            await Task.Delay(200);
+            string menuPopupJson = Unwrap(await window.ExecuteScriptAsync(
                 "JSON.stringify({"
-                + "page: document.querySelector('[data-testid=tool-catalog-page]') !== null,"
-                + "tabs: Array.from(document.querySelectorAll('[data-testid^=catalog-tab-]'))"
+                + "popup: document.querySelector('[data-testid=menu-popup-utility]') !== null,"
+                + "categories: Array.from(document.querySelectorAll('[data-testid^=menu-category-utility-]'))"
                 + ".map(e => (e.textContent || '').trim()),"
-                + "items: document.querySelectorAll('[data-testid^=catalog-item-]').length"
+                + "items: document.querySelectorAll('[data-testid^=menu-item-utility-]').length"
                 + "})"));
-            using (JsonDocument catalogProbe = JsonDocument.Parse(catalogPageJson))
+            using (JsonDocument menuPopup = JsonDocument.Parse(menuPopupJson))
             {
-                JsonElement root = catalogProbe.RootElement;
-                List<string> tabs = root.GetProperty("tabs").EnumerateArray()
+                JsonElement root = menuPopup.RootElement;
+                List<string> categories = root.GetProperty("categories").EnumerateArray()
                     .Select(item => item.GetString() ?? "")
                     .ToList();
-                Check("工具目录页渲染", root.GetProperty("page").GetBoolean());
-                Check("工具目录分组页签", tabs.Count >= 3, string.Join(" / ", tabs));
-                Check("系统维护页签独立", tabs.Any(tab => tab.Contains("系统维护")),
-                    string.Join(" / ", tabs));
-                Check("工具目录条目", root.GetProperty("items").GetInt32() > 0,
+                Check("实用工具下拉菜单渲染", root.GetProperty("popup").GetBoolean());
+                Check("实用工具二级分类含系统维护",
+                    categories.Count >= 4 && categories.Contains("监控") && categories.Contains("系统维护"),
+                    string.Join(" / ", categories));
+                Check("二级菜单未展开前无条目", root.GetProperty("items").GetInt32() == 0,
                     root.GetProperty("items").GetInt32().ToString());
             }
+
+            await window.ExecuteScriptAsync(
+                "document.querySelector('[data-testid=menu-category-utility-0]')?.click();");
+            await Task.Delay(200);
+            string submenuJson = Unwrap(await window.ExecuteScriptAsync(
+                "JSON.stringify({"
+                + "submenu: document.querySelector('[data-testid=menu-submenu-utility-0]') !== null,"
+                + "items: document.querySelectorAll('[data-testid^=menu-item-utility-]').length"
+                + "})"));
+            using (JsonDocument submenu = JsonDocument.Parse(submenuJson))
+            {
+                JsonElement root = submenu.RootElement;
+                Check("二级菜单展开", root.GetProperty("submenu").GetBoolean());
+                Check("二级菜单条目", root.GetProperty("items").GetInt32() > 0,
+                    root.GetProperty("items").GetInt32().ToString());
+            }
+
+            await window.ExecuteScriptAsync(
+                "window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));");
+            await Task.Delay(150);
+            Check("Esc 关闭顶部菜单", !bool.Parse(Unwrap(await window.ExecuteScriptAsync(
+                "document.querySelector('[data-testid=menu-popup-utility]') !== null"))));
 
             string chromeJson = Unwrap(await window.ExecuteScriptAsync(
                 "JSON.stringify({"
@@ -326,9 +350,9 @@ public static class WebShellProbe
                 bool fullCoverage = false;
                 bool systemToolIcon = false;
                 bool aiChatEntry = false;
+                bool maintenanceMerged = false;
                 bool maintenanceGroup = false;
                 bool utilityInMenu = false;
-                bool maintenanceInMenu = false;
                 bool systemInMenu = false;
                 string? systemIconUrl = null;
                 if (catalog.RootElement.ValueKind == JsonValueKind.Object
@@ -344,10 +368,7 @@ public static class WebShellProbe
                         if (groupId == "utility" && inMenu)
                             utilityInMenu = true;
                         if (groupId == "maintenance")
-                        {
                             maintenanceGroup = true;
-                            maintenanceInMenu = inMenu;
-                        }
                         if (groupId == "system")
                             systemInMenu = inMenu;
                         foreach (JsonElement category in group.GetProperty("categories").EnumerateArray())
@@ -362,6 +383,8 @@ public static class WebShellProbe
                                     migratedRoute = true;
                                 if (id == "arp-guard" && action == "route")
                                     fullCoverage = true;
+                                if (groupId == "utility" && id == "network" && action == "route")
+                                    maintenanceMerged = true;
                                 if (id == "ai-chat" && action == "aichat")
                                     aiChatEntry = true;
                                 if (groupId == "system"
@@ -378,9 +401,8 @@ public static class WebShellProbe
                 Check("已迁移工具返回 SPA 路由", migratedRoute);
                 Check("工具路由覆盖到 ARP 防护", fullCoverage);
                 Check("AI 助手菜单入口", aiChatEntry);
-                Check("系统维护分组返回", maintenanceGroup);
-                Check("顶部菜单只保留实用工具分组",
-                    utilityInMenu && !maintenanceInMenu && !systemInMenu);
+                Check("系统维护工具并入实用工具", maintenanceMerged && !maintenanceGroup);
+                Check("顶部菜单包含实用工具 / 系统工具", utilityInMenu && systemInMenu);
                 Check("系统工具返回图标地址", systemToolIcon);
 
                 if (systemIconUrl is not null)
@@ -498,7 +520,6 @@ public static class WebShellProbe
                 (string Route, string TestId)[] toolPages =
                 [
                     ("/tools/codec", "tool-codec"),
-                    ("/tools/hash", "tool-hash"),
                     ("/tools/color", "tool-color"),
                     ("/tools/sysinfo", "tool-sysinfo"),
                     ("/tools/startup", "tool-startup"),
@@ -554,7 +575,6 @@ public static class WebShellProbe
                     (async () => {
                       const r = {};
                       r.codec = await window.__devenvInvoke('codec.convert', { kind: 'base64', operation: 'encode', input: 'hello' });
-                      r.hash = await window.__devenvInvoke('hash.calculate', { algorithm: 'SHA256', text: 'hello' });
                       r.color = await window.__devenvInvoke('color.convert', { hex: '#3B82F6' });
                       r.sysinfo = await window.__devenvInvoke('sysinfo.get');
                       r.startup = await window.__devenvInvoke('startup.get');
@@ -616,8 +636,6 @@ public static class WebShellProbe
 
                 Check("Base64 编码", JsonOk("codec")
                     && root.GetProperty("codec").GetProperty("text").GetString() == "aGVsbG8=");
-                Check("文本哈希", JsonOk("hash")
-                    && root.GetProperty("hash").GetProperty("hash").GetString()?.Length == 64);
                 Check("颜色转换", JsonOk("color")
                     && root.GetProperty("color").GetProperty("hex").GetString() == "#3B82F6");
                 Check("系统信息", root.TryGetProperty("sysinfo", out JsonElement sysinfo)

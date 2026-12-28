@@ -135,15 +135,6 @@ public sealed class ImageConvertBatch
     public int SuccessCount { get; init; }
 }
 
-/// <summary>哈希计算结果。</summary>
-public sealed class HashResultView
-{
-    public required string Hash { get; init; }
-    public required string Algorithm { get; init; }
-    public string FileSize { get; init; } = string.Empty;
-    public double ElapsedMs { get; init; }
-}
-
 /// <summary>Hosts 文件内容。</summary>
 public sealed class HostsFileView
 {

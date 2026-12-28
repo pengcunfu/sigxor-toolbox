@@ -9,7 +9,6 @@ public static class WindowsToolRunner
     [
         ("hosts_editor", "Hosts 文件编辑器", "实用工具", "编辑系统 Hosts 文件（需管理员）"),
         ("image_converter", "图像格式转换器", "实用工具", "批量转换图片格式"),
-        ("hash_calculator", "文件哈希计算器", "实用工具", "计算文件或文本哈希"),
         ("computer", "计算机管理", "系统管理", "综合系统管理工具"),
         ("server", "服务", "系统管理", "在内置服务监控页管理 Windows 系统服务"),
         ("config", "系统配置", "系统管理", "配置系统启动和服务"),
@@ -69,9 +68,6 @@ public static class WindowsToolRunner
                     break;
                 case "image_converter":
                     HostCallbacks.OnActivateTab?.Invoke("tools/image");
-                    break;
-                case "hash_calculator":
-                    HostCallbacks.OnActivateTab?.Invoke("tools/hash");
                     break;
                 // SigXor 模块：走 HostCallbacks 回到宿主，由宿主调模块能力
                 case "file_preview":

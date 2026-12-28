@@ -9,10 +9,8 @@ import ToolPlaceholderPage from '@/pages/ToolPlaceholderPage.vue'
 import ClipboardPage from '@/pages/ClipboardPage.vue'
 
 const PreviewPage = () => import('@/pages/PreviewPage.vue')
-const ToolCatalogPage = () => import('@/pages/ToolCatalogPage.vue')
 
 const CodecToolPage = () => import('@/tools/CodecToolPage.vue')
-const HashToolPage = () => import('@/tools/HashToolPage.vue')
 const ColorToolPage = () => import('@/tools/ColorToolPage.vue')
 const SysInfoToolPage = () => import('@/tools/SysInfoToolPage.vue')
 const StartupToolPage = () => import('@/tools/StartupToolPage.vue')
@@ -37,17 +35,9 @@ const router = createRouter({
     { path: '/about', name: 'about', component: AboutPage, meta: { title: '关于与帮助' } },
     { path: '/devenv', name: 'devenv', component: DevEnvWorkspace, meta: { title: '开发环境' } },
     { path: '/lava', name: 'lava', component: LavaWorkspace, meta: { title: '熔岩环境' } },
-    { path: '/catalog', redirect: '/catalog/utility' },
-    { path: '/catalog/builtin', redirect: '/catalog/utility' },
-    {
-      path: '/catalog/:group',
-      name: 'catalog',
-      component: ToolCatalogPage,
-      props: true,
-      meta: { title: '工具目录' },
-    },
+    { path: '/catalog', redirect: '/' },
+    { path: '/catalog/:group', redirect: '/' },
     { path: '/tools/codec', component: CodecToolPage, meta: { title: '编码工具箱' } },
-    { path: '/tools/hash', component: HashToolPage, meta: { title: '文件哈希计算器' } },
     { path: '/tools/color', component: ColorToolPage, meta: { title: '颜色工具' } },
     { path: '/tools/sysinfo', component: SysInfoToolPage, meta: { title: '系统信息' } },
     { path: '/tools/startup', component: StartupToolPage, meta: { title: '启动项管理' } },

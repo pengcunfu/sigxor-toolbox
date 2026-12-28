@@ -20,8 +20,8 @@ function onKeydown(event: KeyboardEvent) {
   if (event.key !== 'Escape' || event.isComposing || isPreview.value)
     return
 
-  // 让 Element Plus 先关自己的下拉 / 对话框；没有弹层时才收起主窗口。
-  if (isPopupOpen() || document.querySelector('.el-overlay'))
+  // 让 Element Plus 与顶部菜单先关自己的下拉 / 对话框；没有弹层时才收起主窗口。
+  if (isPopupOpen() || document.querySelector('[data-menu-open]') || document.querySelector('.el-overlay'))
     return
 
   void rpc.invoke('window.hide').catch(() => {})

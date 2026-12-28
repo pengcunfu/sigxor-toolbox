@@ -4,52 +4,12 @@ using DevEnv.Core.LavaEnv.Services;
 
 namespace DevEnv.Core.Services;
 
-/// <summary>实用小工具：哈希计算、Hosts 编辑、图像格式转换。</summary>
+/// <summary>实用小工具：Hosts 编辑、图像格式转换。</summary>
 public sealed class UtilityService
 {
     public static string HostsPath { get; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.System),
         "drivers", "etc", "hosts");
-
-    /// <summary>计算文件或文本哈希；返回 (操作结果, 哈希详情)。</summary>
-    public async Task<(OperationResult Result, HashResultView? Hash)> CalculateHashAsync(
-        string? algorithm,
-        string? path,
-        string? text)
-    {
-        if (!Enum.TryParse<HashType>(algorithm, true, out var hashType))
-            hashType = HashType.SHA256;
-
-        var service = new HashCalculatorService();
-        try
-        {
-            HashResult hash;
-            if (!string.IsNullOrWhiteSpace(path))
-            {
-                hash = await service.CalculateFileHashAsync(path, hashType);
-            }
-            else if (!string.IsNullOrEmpty(text))
-            {
-                hash = await service.CalculateTextHashAsync(text, hashType);
-            }
-            else
-            {
-                return (OperationResult.Fail("请提供文件或文本"), null);
-            }
-
-            return (OperationResult.Success(), new HashResultView
-            {
-                Hash = hash.Hash,
-                Algorithm = hash.Algorithm,
-                FileSize = hash.FileSize > 0 ? hash.FileSize.ToString() : string.Empty,
-                ElapsedMs = hash.CalculationTime.TotalMilliseconds,
-            });
-        }
-        catch (Exception ex)
-        {
-            return (OperationResult.Fail(ex.Message), null);
-        }
-    }
 
     public OperationResult GetHosts(out HostsFileView? view)
     {

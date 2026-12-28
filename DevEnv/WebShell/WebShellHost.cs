@@ -141,12 +141,10 @@ public static class WebShellHost
             return "/about";
         if (id.Equals("tools", StringComparison.OrdinalIgnoreCase)
             || id.Equals("builtin", StringComparison.OrdinalIgnoreCase)
-            || id.Equals("utility", StringComparison.OrdinalIgnoreCase))
-            return "/catalog/utility";
-        if (id.Equals("maintenance", StringComparison.OrdinalIgnoreCase))
-            return "/catalog/maintenance";
-        if (id.Equals("system", StringComparison.OrdinalIgnoreCase))
-            return "/catalog/system";
+            || id.Equals("utility", StringComparison.OrdinalIgnoreCase)
+            || id.Equals("maintenance", StringComparison.OrdinalIgnoreCase)
+            || id.Equals("system", StringComparison.OrdinalIgnoreCase))
+            return "/";
         if (ToolCatalog.IsTool(id))
             return "/tools/" + id;
         return "/";

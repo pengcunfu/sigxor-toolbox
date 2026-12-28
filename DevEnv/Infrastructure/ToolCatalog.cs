@@ -1,7 +1,8 @@
 namespace DevEnv.Host.Infrastructure;
 
 /// <summary>
-/// 页面级的工具目录分组：工具目录页按 Items 渲染页签，ShowInMenu 决定是否在顶部菜单出按钮。
+/// 顶部工具菜单的分组定义：顶部菜单按分组渲染一级菜单（实用工具 / 系统工具），
+/// 「实用工具」内含窗口入口、文本编码、文件图像、监控与系统维护分类，分类作为二级子菜单。
 /// </summary>
 /// <param name="Id">路由与前端 data-testid 使用的分组 id。</param>
 /// <param name="Title">页签与菜单标题。</param>
@@ -15,11 +16,11 @@ public sealed record ToolGroupDefinition(
 
 /// <summary>
 /// 系统工具与实用工具的只读目录。
-/// SPA 的菜单、占位页和启动页路由都从这里取数据，不再依赖旧 WPF 启动器 ViewModel。
+/// SPA 的顶部菜单、占位页和启动页路由都从这里取数据，不再依赖旧 WPF 启动器 ViewModel。
 /// </summary>
 public static class ToolCatalog
 {
-    /// <summary>「实用工具」页签：窗口入口、文本编码与文件图像。</summary>
+    /// <summary>「实用工具」一级菜单：窗口入口、文本编码、文件图像、监控、系统维护。</summary>
     public static IReadOnlyList<(string Key, string Name, string Category, string Description, string Glyph, string Color)>
         UtilityDefinitions { get; } =
     [
@@ -28,15 +29,8 @@ public static class ToolCatalog
         ("ai-chat", "AI 助手", "窗口入口", "聚合常用 AI 对话站点", "", "#0EA5E9"),
         ("codec", "编码工具箱", "文本与编码", "编解码 / 加解密 / 哈希 / 时间", "", "#4F46E5"),
         ("image", "图像格式转换器", "文件与图像", "图像格式转换与压缩", "", "#16A34A"),
-        ("hash", "文件哈希计算器", "文件与图像", "计算文件校验值", "", "#475569"),
         ("file-tools", "文件解锁与粉碎", "文件与图像", "解除占用与安全粉碎", "", "#0369A1"),
         ("color", "颜色工具", "文件与图像", "HEX / RGB / HSL 互转", "", "#DB2777"),
-    ];
-
-    /// <summary>「系统维护」页签：监控、Hosts、清理、启动项、右键菜单、断网、ARP、WiFi 与系统信息。</summary>
-    public static IReadOnlyList<(string Key, string Name, string Category, string Description, string Glyph, string Color)>
-        MaintenanceDefinitions { get; } =
-    [
         ("network", "网络监控", "监控", "按进程查看连接与速率", "", "#2563EB"),
         ("processes", "进程监控", "监控", "CPU / 内存与结束进程", "", "#7C3AED"),
         ("services", "服务监控", "监控", "Windows 服务启停与启动类型", "", "#0891B2"),
@@ -53,13 +47,12 @@ public static class ToolCatalog
     ];
 
     /// <summary>
-    /// 工具目录页签顺序。「系统维护」从「实用工具」拆出后只在页签里出现，
-    /// 顶部菜单只渲染 ShowInMenu 为 true 的分组，真正的 Windows 系统工具由 bridge 追加。
+    /// 顶部菜单的分组顺序。「实用工具」作为一级菜单（包含原系统维护分类），
+    /// 真正的 Windows 系统工具由 bridge 追加为第二个一级菜单。
     /// </summary>
     public static IReadOnlyList<ToolGroupDefinition> Groups { get; } =
     [
         new("utility", "实用工具", true, UtilityDefinitions),
-        new("maintenance", "系统维护", false, MaintenanceDefinitions),
     ];
 
     /// <summary>已注册的工具 id 与标题，供 bridge 判定 action 与计数。</summary>
@@ -73,7 +66,6 @@ public static class ToolCatalog
         ("net-repair", "断网修复"),
         ("arp-guard", "ARP 防护"),
         ("hosts", "Hosts 文件编辑器"),
-        ("hash", "文件哈希计算器"),
         ("codec", "编码工具箱"),
         ("file-tools", "文件解锁与粉碎"),
         ("disk-cleaner", "C 盘清理"),
