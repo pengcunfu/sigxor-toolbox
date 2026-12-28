@@ -81,7 +81,7 @@ LC_ALL=C grep -c '[^ -~\t]' Makefile
 程序发版后必须同步官网并重新部署。GitHub Release 成功后检查 `website/`：
 
 - 必改：`guide/getting-started.md` 与 `guide/releases.md` 的当前版本号、安装程序 / 便携包直达链接（版本资产名形如 `DevEnv-<ver>-win-x64-setup.exe`）。
-- 按需改：用户可见功能、安装方式或数据目录有变化时，同步 `guide/features.md` 与对应工具页；不要留下「独立窗口」「启动器」「WPF 工具窗」等旧界面描述，所有工具、设置、关于、剪贴板与预览都是主窗口内的 SPA 路由。
+- 按需改：用户可见功能、安装方式或数据目录有变化时，同步 `guide/features.md` 与对应工具页；不要留下「独立窗口」「启动器」「WPF 工具窗」等旧界面描述，所有工具、设置、关于与预览都是主窗口内的 SPA 路由（剪贴板已独立为 SigXorClipboard）。
 - 首页 / 页脚版本号由 `website/vite.config.ts` 读取仓库根 `VERSION` 自动注入，不需要手改。
 - 部署：`make deploy-web`（等价 `website/deploy.ps1`），项目 `devenv-docs` → https://devenv.cn/。官网不走 CI，必须本机执行；部署前可 `cd website && npm run build && npm run preview` 本地检查。详细步骤见 `website/guide/releases.md` 的「同步官网并部署」。
 

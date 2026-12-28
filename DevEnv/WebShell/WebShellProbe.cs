@@ -349,7 +349,6 @@ public static class WebShellProbe
                 bool migratedRoute = false;
                 bool fullCoverage = false;
                 bool systemToolIcon = false;
-                bool aiChatEntry = false;
                 bool maintenanceMerged = false;
                 bool maintenanceGroup = false;
                 bool utilityInMenu = false;
@@ -385,8 +384,6 @@ public static class WebShellProbe
                                     fullCoverage = true;
                                 if (groupId == "utility" && id == "network" && action == "route")
                                     maintenanceMerged = true;
-                                if (id == "ai-chat" && action == "aichat")
-                                    aiChatEntry = true;
                                 if (groupId == "system"
                                     && item.TryGetProperty("iconUrl", out JsonElement iconUrl)
                                     && !string.IsNullOrWhiteSpace(iconUrl.GetString()))
@@ -400,7 +397,6 @@ public static class WebShellProbe
                 }
                 Check("已迁移工具返回 SPA 路由", migratedRoute);
                 Check("工具路由覆盖到 ARP 防护", fullCoverage);
-                Check("AI 助手菜单入口", aiChatEntry);
                 Check("系统维护工具并入实用工具", maintenanceMerged && !maintenanceGroup);
                 Check("顶部菜单包含实用工具 / 系统工具", utilityInMenu && systemInMenu);
                 Check("系统工具返回图标地址", systemToolIcon);
@@ -446,9 +442,7 @@ public static class WebShellProbe
                     "window.__devenvInvoke('settings.get')" +
                     ".then(c => window.__devenvInvoke('settings.saveHotkeys', {" +
                     "showWindowHotkey: c.showWindowHotkey, " +
-                    "clipboardHotkey: c.clipboardHotkey, " +
-                    "translatorHotkey: c.translatorHotkey, " +
-                    "aiChatHotkey: c.aiChatHotkey }))" +
+                    "translatorHotkey: c.translatorHotkey }))" +
                     ".then(r => window.__probeHotkeySave = r)" +
                     ".catch(e => window.__probeHotkeySave = { ok: false, message: String(e) });");
                 await Task.Delay(500);
@@ -539,7 +533,6 @@ public static class WebShellProbe
                     ("/tools/arp-guard", "tool-arp-guard"),
                     ("/tools/wifi-password", "wifi-password-page"),
                     ("/tools/voice-input", "tool-voice-input"),
-                    ("/clipboard", "clipboard-page"),
                 ];
                 foreach ((string route, string testId) in toolPages)
                 {
@@ -604,7 +597,6 @@ public static class WebShellProbe
                       r.repairAdapters = await window.__devenvInvoke('netrepair.adapters');
                       r.repairHistory = await window.__devenvInvoke('netrepair.history');
                       r.arp = await window.__devenvInvoke('arp.status');
-                      r.clipboard = await window.__devenvInvoke('clipboard.list', {});
                       window.__probeTools = r;
                     })().catch(e => window.__probeTools = { error: String(e) });
                     """;
@@ -717,10 +709,6 @@ public static class WebShellProbe
                 Check("ARP 状态", root.TryGetProperty("arp", out JsonElement arpStatus)
                     && arpStatus.ValueKind == JsonValueKind.Object
                     && arpStatus.TryGetProperty("devices", out _));
-                Check("剪贴板列表", root.TryGetProperty("clipboard", out JsonElement clipboardList)
-                    && clipboardList.ValueKind == JsonValueKind.Object
-                    && clipboardList.TryGetProperty("items", out _)
-                    && clipboardList.TryGetProperty("stats", out _));
 
                 string previewFile = Path.Combine(
                     Path.GetTempPath(),

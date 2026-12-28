@@ -96,16 +96,6 @@ async function runItem(item: CatalogItem) {
       return
     }
 
-    if (item.action === 'aichat') {
-      await rpc.invoke('aichat.open', {})
-      return
-    }
-
-    if (item.action === 'clipboard') {
-      await rpc.invoke('clipboard.open')
-      return
-    }
-
     if (item.action === 'tool') {
       const result = await rpc.invoke('tool.open', { id: item.id })
       if (result.ok) {

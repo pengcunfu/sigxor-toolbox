@@ -228,11 +228,8 @@ internal sealed class WebShellBridge : IDisposable
             case "settings.saveHotkeys":
             {
                 string show = GetString(parameters, "showWindowHotkey") ?? "";
-                string clipboard = GetString(parameters, "clipboardHotkey") ?? "";
                 string translator = GetString(parameters, "translatorHotkey") ?? "";
-                string aiChat = GetString(parameters, "aiChatHotkey") ?? "";
-                OperationResult result = CoreServices.Settings.SaveHotkeys(
-                    show, clipboard, translator, aiChat);
+                OperationResult result = CoreServices.Settings.SaveHotkeys(show, translator);
                 return new OperationDto { Ok = result.Ok, Message = result.DisplayMessage };
             }
 
@@ -989,69 +986,6 @@ internal sealed class WebShellBridge : IDisposable
             case "lava.openEnvironmentVariables":
                 return ToOperation(CoreServices.Lava.OpenEnvironmentVariables());
 
-            case "clipboard.list":
-            {
-                string? search = GetString(parameters, "search");
-                string? type = GetString(parameters, "type");
-                var entries = CoreServices.Clipboard.GetEntries(search, type)
-                    .Select(entry =>
-                    {
-                        string? imageUrl = null;
-                        if (entry.IsImage && entry.ImageFullPath is { } path)
-                        {
-                            _window.FileServer?.Authorize(path);
-                            imageUrl = "https://files.local/get?path=" + Uri.EscapeDataString(path);
-                        }
-
-                        return new
-                        {
-                            id = entry.Id,
-                            timestamp = entry.Timestamp,
-                            type = entry.Type,
-                            text = entry.Text,
-                            imagePath = entry.ImagePath,
-                            imageFullPath = entry.ImageFullPath,
-                            imageBytes = entry.ImageBytes,
-                            imageWidth = entry.ImageWidth,
-                            imageHeight = entry.ImageHeight,
-                            displayText = entry.DisplayText,
-                            isImage = entry.IsImage,
-                            imageUrl,
-                        };
-                    })
-                    .ToList();
-                return new { items = entries, stats = CoreServices.Clipboard.GetStats() };
-            }
-
-            case "clipboard.stats":
-                return CoreServices.Clipboard.GetStats();
-
-            case "clipboard.paste":
-            {
-                OperationResult result = CoreServices.Clipboard.Paste((long)GetLong(parameters, "id"));
-                return new OperationDto { Ok = result.Ok, Message = result.DisplayMessage };
-            }
-
-            case "clipboard.delete":
-            {
-                OperationResult result = CoreServices.Clipboard.Delete((long)GetLong(parameters, "id"));
-                return new OperationDto { Ok = result.Ok, Message = result.DisplayMessage };
-            }
-
-            case "clipboard.clear":
-            {
-                int removed = CoreServices.Clipboard.Clear(
-                    GetString(parameters, "mode") ?? "all",
-                    GetString(parameters, "type"));
-                return new OperationDto { Ok = true, Message = removed > 0 ? $"已删除 {removed} 条" : "没有符合条件的记录" };
-            }
-
-            case "clipboard.export":
-            {
-                OperationResult result = CoreServices.Clipboard.Export();
-                return new OperationDto { Ok = result.Ok, Message = result.DisplayMessage };
-            }
-
             case "netrepair.diagnose":
                 _ = DiagnoseNetworkAsync();
                 return new OperationDto { Ok = true, Message = "开始诊断" };
@@ -1365,26 +1299,6 @@ internal sealed class WebShellBridge : IDisposable
                 return new OperationDto { Ok = true, Message = "已打开熔岩翻译" };
             }
 
-            case "aichat.open":
-            {
-                string? siteId = GetString(parameters, "siteId");
-                string? url = GetString(parameters, "url");
-                (Application.Current as App)?.ShowAiChatWindow(new AiChatRequest
-                {
-                    Visible = true,
-                    SiteId = string.IsNullOrWhiteSpace(siteId) ? null : siteId,
-                    Url = string.IsNullOrWhiteSpace(url) ? null : url,
-                });
-                return new OperationDto { Ok = true, Message = "已打开 AI 助手" };
-            }
-
-            case "clipboard.open":
-            {
-                // 剪贴板是主窗口里的 Vue 页面：显示主窗口并切到 #/clipboard。
-                (Application.Current as App)?.ShowClipboardWindow(true);
-                return new OperationDto { Ok = true, Message = "已打开熔岩剪贴板" };
-            }
-
             case "window.hide":
             {
                 _ = _window.Dispatcher.BeginInvoke(new Action(_window.Hide));
@@ -1525,8 +1439,6 @@ internal sealed class WebShellBridge : IDisposable
                         : definition.Key switch
                         {
                             "translator" => "translator",
-                            "clipboard" => "clipboard",
-                            "ai-chat" => "aichat",
                             _ => tools.ContainsKey(definition.Key) ? "tool" : "placeholder",
                         },
                     Route = MigratedToolRoutes.GetValueOrDefault(definition.Key),

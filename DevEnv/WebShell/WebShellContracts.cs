@@ -45,7 +45,7 @@ internal sealed class CatalogItemDto
     /// <summary>系统工具的真实图标 URL（files.local），有值时前端优先显示图片。</summary>
     public string? IconUrl { get; init; }
 
-    /// <summary>tool / system / translator / clipboard / route / placeholder。</summary>
+    /// <summary>tool / system / translator / route / placeholder。</summary>
     public required string Action { get; init; }
 
     /// <summary>action=route 时的 SPA 路由。</summary>

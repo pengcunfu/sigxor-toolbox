@@ -14,7 +14,6 @@ internal sealed class TrayIconHost : IDisposable
     /// <summary>右键菜单「显示主窗口」与单击托盘：打开启动器（主窗口）。</summary>
     public event Action? MainWindowRequested;
     public event Action? TranslatorRequested;
-    public event Action? ClipboardRequested;
     public event Action? ExitRequested;
 
     /// <summary>SigXor 模块：打开文件快速预览。</summary>
@@ -33,7 +32,6 @@ internal sealed class TrayIconHost : IDisposable
 
         _menu.Items.Add("显示主窗口", null, (_, _) => Raise(MainWindowRequested));
         _menu.Items.Add("熔岩翻译", null, (_, _) => Raise(TranslatorRequested));
-        _menu.Items.Add("熔岩剪贴板", null, (_, _) => Raise(ClipboardRequested));
         _menu.Items.Add(new Forms.ToolStripSeparator());
         _menu.Items.Add("文件快速预览…", null, (_, _) => Raise(FilePreviewRequested));
         _menu.Items.Add("区域截图", null, (_, _) => Raise(ScreenshotRequested));

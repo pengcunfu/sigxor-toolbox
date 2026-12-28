@@ -8,13 +8,13 @@
 - 入口：托盘单击、「显示主窗口」、二次启动或 `Ctrl+Alt+D` → `WebShellHost.Open()` → `DevEnv/WebShell/WebShellWindow.xaml(.cs)`。
 - 主界面是单个 WebView2 承载的 Vue SPA，使用 **WPF 默认窗口标题栏**（`WindowStyle="SingleBorderWindow"`）：程序图标、标题、最小化 / 最大化 / 关闭、拖动与边缘缩放全部由系统标题栏承担，预览模式（`#/preview`）同样保持系统标题栏。系统标题栏文字由 SPA 写入 `document.title`（格式 `燧岚工具箱 · 页面标题`，路由 `afterEach` 更新），`WebShellWindow` 监听 `DocumentTitleChanged` 同步到 `Title`。`MenuBar.vue` 只负责顶部菜单（菜单项与设置 / 帮助，不绘制品牌标识），**不要**再往菜单栏加窗口按钮或恢复无边框自绘标题栏（`FramelessWindowFrame` 已删除）；预览页头部只保留文件操作工具条（返回、上一个 / 下一个、小窗，不提供「旧预览窗」「关闭预览」按钮），按 `Esc` 或系统关闭按钮退出预览（`OnClosing` 里取消真正关闭并 `ExitPreviewMode()`，窗口保留复用）。
 - 默认 960 × 680 DIP，首次显示经 `CursorScreen` 居中到鼠标所在显示器工作区，主界面非置顶，失焦不自动收起，`Esc` / Win 键 / 托盘退出才收起。
-- 独立窗口只有两个例外：熔岩翻译 `Windows/TranslatorWindow`（`Alt+Space`）与 AI 助手 `Windows/AiChatWindow`（`Ctrl+Alt+I`）。熔岩剪贴板（`Ctrl+Space`）显示主窗口并切到 `#/clipboard`。
-- **不要再恢复任何 WPF 启动器、工具窗、设置窗、关于窗或剪贴板窗**。
+- 独立窗口只有熔岩翻译 `Windows/TranslatorWindow`（`Alt+Space`）。AI 助手已独立为 SigXorAI，熔岩剪贴板已独立为 SigXorClipboard，不再出现在顶部菜单或工具目录。
+- **不要再恢复任何 WPF 启动器、工具窗、设置窗或关于窗**。
 
 ## 顶部菜单与工具目录
 
 - 首页 `#/` 是系统监控仪表盘（`webui/src/pages/HomePage.vue`）：CPU / 内存 / 系统盘 / 网络四张指标卡、每核负载、提交内存、磁盘读写、GPU、进程亮点、系统计数与运行信息；60 次采样趋势线，显示项与刷新间隔可在右侧抽屉调整。采样走 `DevEnv.Core/SystemMonitor`，界面只用 `monitor.stream.start` / `monitor.stream.stop` 开关宿主推送并监听 `monitor.snapshot` 事件，不再逐秒轮询 bridge；离开首页或窗口隐藏立即停止推送，详见 [system-monitor.md](system-monitor.md)。
-- 顶部菜单在 `webui/src/components/chrome/MenuBar.vue`：按 `catalog.get` 的 `inMenu` 分组渲染「实用工具」（20，含窗口入口 / 文本与编码 / 文件与图像 / 监控 / 系统维护分类）「系统工具」（Windows 管理程序）两个 Windows 风格一级下拉菜单，一级菜单展开分类列表，悬停 / 点击分类再展开二级子菜单，点击工具项执行动作（路由 / 系统程序 / 翻译 / 剪贴板 / AI 助手 / 工具占位）；页面级工具目录（`pages/ToolCatalogPage.vue`）已移除，`/catalog` 与旧 `/catalog/:group` 路由重定向到首页。紧随其后是独立的「语音输入」一级菜单，直接进入 `#/tools/voice-input`；再后是「开发环境」「熔岩环境」两个一级菜单（点击直接进入对应工作区路由），「设置」「帮助」排在熔岩环境之后。内容区、20 个工具、设置、关于、剪贴板页与文件预览都是 SPA 路由。
+- 顶部菜单在 `webui/src/components/chrome/MenuBar.vue`：按 `catalog.get` 的 `inMenu` 分组渲染「实用工具」（18，含窗口入口 / 文本与编码 / 文件与图像 / 监控 / 系统维护分类）「系统工具」（Windows 管理程序）两个 Windows 风格一级下拉菜单，一级菜单展开分类列表，悬停 / 点击分类再展开二级子菜单，点击工具项执行动作（路由 / 系统程序 / 翻译 / 工具占位）；页面级工具目录（`pages/ToolCatalogPage.vue`）已移除，`/catalog` 与旧 `/catalog/:group` 路由重定向到首页。紧随其后是独立的「语音输入」一级菜单，直接进入 `#/tools/voice-input`；再后是「开发环境」「熔岩环境」两个一级菜单（点击直接进入对应工作区路由），「设置」「帮助」排在熔岩环境之后。内容区、18 个工具、设置、关于与文件预览都是 SPA 路由。
 - 工具目录：C# 侧 `DevEnv/Infrastructure/ToolCatalog.cs` 的 `Groups`（只有 `utility`，`ShowInMenu` 为 true）供 bridge 的 `catalog.get` 使用，「系统工具」分组由 `WebShellBridge.BuildSystemGroup` 追加且 `inMenu=true`；前端菜单与懒加载路由在 `webui/src`。开发环境 / 熔岩环境固定为 `#/devenv` / `#/lava`。
 - **新增工具**要同时更新：`ToolCatalog.Groups`（顶部菜单与分类子菜单）、`WebShellBridge.MigratedToolRoutes`（id → 路由）、Vue 路由与页面，并在 `--webui-full-check` 里补一条工具页检查。`catalog.get` 对已迁移项返回 `action="route"` + `route`，`MenuBar` 直接 `router.push`。
 - **不要再恢复 `ToolWindowHost`、`ToolWindow`、独立工具窗或 WPF 内容区**。工具页与 bridge 的映射见 `webui/src/tools/` 与 `WebShellBridge.MigratedToolRoutes`。
@@ -51,14 +51,14 @@ WxImage / WxMusic / WxVideo 三个媒体工具已移除（2.3.x），图片、�
 
 - `webui/` 是 Vue 3 + Vite + TypeScript + Pinia + Element Plus 单页；`make build` 会先构建它，`DevEnv.csproj` 把 `webui/dist` 以 `LogicalName="webui/..."` 嵌入 exe，运行时由 `DevEnv/WebShell/WebUiAssets.cs` 按内容指纹解压到 `文档\FNSoftware\DevEnv\AppData\WebShell\WebUI\{hash}`。日常 `make run` 不构建 webui：`scripts/run-dev.ps1` 启动 `webui/` 的 Vite 开发服务器（`npm run dev`），通过 `DEVENV_WEBUI_URL` 让宿主加载它并跳过嵌入资源映射，前端改动热更新；`DEVENV_WEBUI_URL` 同时被 `WebShellWindow.BuildUrl` / `IsAppUri` 与 `WebShellBridge.IsTrustedOrigin` 认可为可信来源。
 - 默认入口：从 2.0 起默认启动 Vue 单页壳；`--legacy-shell` 或 `DEVENV_SHELL=legacy` 回退旧 WPF 壳，`--webui` / `DEVENV_SHELL=web` 仍保留为显式强制。单页通过 `DevEnv/WebShell/WebShellBridge.cs` 的 WebMessage JSON-RPC 调用 `DevEnv.Core`，不恢复 HTTP API。
-- 整个进程有两个常驻 WebView2：主窗口承载 SPA，熔岩翻译与 AI 助手两个独立窗承载外站（两者都用 WPF 默认窗口标题栏，标题随站点切换写入 `Title`；站点图标排放内容区顶部一行，国内 / 国际两组只用分隔线隔开、不显示文字标签；关闭窗口只隐藏并保留 WebView 页面（再次打开不重新加载），程序退出时才释放控件）。翻译站点目录在 `DevEnv.Core/Translator/Models/WebTranslateSite.cs` 的 `WebTranslateCatalog`，新增站点必须填 `Group` / `Badge` / `Color`（图标排显示短标识与品牌色圆点，`WebTranslateCatalogTests` 会校验）；两个图标列表共享单选语义。截图 / OCR / 取色 / 语音浮层保持原生。
+- 整个进程有两个常驻 WebView2：主窗口承载 SPA，熔岩翻译独立窗承载外站（和主窗口一样用 WPF 默认窗口标题栏，标题随站点切换写入 `Title`；站点图标排放内容区顶部一行，国内 / 国际两组只用分隔线隔开、不显示文字标签；关闭窗口只隐藏并保留 WebView 页面（再次打开不重新加载），程序退出时才释放控件）。翻译站点目录在 `DevEnv.Core/Translator/Models/WebTranslateSite.cs` 的 `WebTranslateCatalog`，新增站点必须填 `Group` / `Badge` / `Color`（图标排显示短标识与品牌色圆点，`WebTranslateCatalogTests` 会校验）；国内 / 国际两个图标列表共享单选语义。截图 / OCR / 取色 / 语音浮层保持原生。
 - 设置三页签已迁到 Vue：`SettingsPage.vue` + `GeneralTab` / `HotkeysTab` / `ServiceTab`；语音输入（语音键、引擎 / 语言 / 行为、服务启停）在顶部菜单「语音输入」工具页 `VoiceInputToolPage.vue`；快捷键用宿主 `HotkeyCaptureService`（临时 `WH_KEYBOARD_LL`，录制期间 `HotkeyCaptureState` 挂起全局热键），服务 / 模型 / 组件操作走 `sigxor.*` bridge，下载与安装用后台任务 + 进度事件。
 - 页签统一用 `components/ui/WindowsTabs.vue`（Windows 10 风格：选中项深色文字 + 蓝色下划线，悬停浅灰底，底部 1px 基线）。设置页、熔岩环境与各工具页都通过它渲染 `el-tab-pane`；**新页面不要再直接写 `el-tabs`**，也不要复制这套外观 CSS。
 
 ## 迁移状态（P2–P5）
 
 - P2–P3 已迁移全部工具（表单 / 文件工具 + 进程 / 服务 / 网络 / 端口 / 测速 / 断网修复 / ARP + WiFi 密码查看器），页面在 `webui/src/tools/`，按路由懒加载。原 WxMedia 三件套（图片 / 音乐 / 视频）已并入文件预览并删除独立工具页；JSON 格式化器、WxNote 记事本、文本对比与文件哈希计算器已删除。
-- P3 已迁移开发环境（`#/devenv`，`DevEnvWorkspace.vue`）与熔岩环境（`#/lava`，`LavaWorkspace.vue`）；P4 已迁移剪贴板（`#/clipboard`），`Ctrl+Space`、托盘「熔岩剪贴板」与 bridge `clipboard.open` 都显示主窗口并切到该路由，**不要恢复 WPF `ClipboardWindow`**。
+- P3 已迁移开发环境（`#/devenv`，`DevEnvWorkspace.vue`）与熔岩环境（`#/lava`，`LavaWorkspace.vue`）；原 P4 剪贴板已独立为 SigXorClipboard，DevEnv 不再提供 `#/clipboard` 路由、`Ctrl+Space` 热键、托盘入口或 `clipboard.*` 历史接口（`clipboard.setText` 仅保留给页面内复制按钮）。
 - P5 已迁移文件预览：空格预览 / 文件关联经 `ShellPreviewService` → `WebShellHost.ShowPreview` 复用主窗口进入 `#/preview`；Bridge 为 `preview.current/close/load/markdown/saveText/saveHex/toggleSmall/openLegacy`。
 - 文本（可编辑保存）、图片（缩放拖动、旋转、1:1 实际大小、双击切换、全屏）、SVG、PDF、音视频、字体、CSV、Markdown（源码 / Markdig 渲染）、网页、压缩包、二进制（可编辑）、文件夹与 Office（`@vue-office/docx` / `excel` / `pptx`，字节走 `files.local`）都在 SPA 内完成；「小窗」由宿主保存几何后置顶缩到鼠标屏右上角，进入小窗前会临时放宽 `MinWidth` / `MinHeight` 并在还原时恢复（否则会被主窗口最小尺寸夹回）。音频是自绘播放卡（进度 / 音量、上一首 / 下一首走预览队列、播放完自动切下一个、读同名 `.lrc` 高亮当前行、空格播放暂停）；视频支持双击与按钮全屏、空格播放暂停；图片工具条提供缩放百分比、适应 / 1:1、左右旋 90° 与全屏，滚轮缩放、拖动、双击切换实际大小。
 - 文件夹预览是 VS Code 风格的双栏布局：左侧 `webui/src/components/preview/FileTreeNode.vue` 递归文件树按需展开（每次展开用 `preview.load` 读取子目录，单目录最多渲染 500 项），右侧复用原有预览视图显示选中文件；树顶部提供上级 / 刷新 / 在资源管理器中打开（`shell.openFolder`）。旧 `office-preview.html/js` 仅供旧 WPF 回退。
@@ -69,9 +69,7 @@ WxImage / WxMusic / WxVideo 三个媒体工具已移除（2.3.x），图片、�
 ```bash
 DevEnv.exe --webui-check %TEMP%\webui.txt
 DevEnv.exe --webui-full-check %TEMP%\webui-full.txt
-DevEnv.exe --aichat-check %TEMP%\aichat.txt
 ```
 
 - `--webui-check` 覆盖窗口 / Bridge / 菜单与二级下拉子菜单 / 设置四页签 / 关于页 / 主题 / RPC / `files.local` Range / 翻译站点目录 / JS 未捕获错误。
-- `--webui-full-check` 会额外初始化 SigXor，读取真实设置与服务状态、验证设置保存往返，用 `SendInput` 注入 `Ctrl+Alt+F10` 验证快捷键录制，并检查全部工具页、开发 / 熔岩工作区、剪贴板与文件预览（文本预览 / 保存、图片 / CSV / 二进制 / 压缩包 / PDF / SVG / 音频 / 字体 / Office / 文件夹类型，以及 Office 组件实际渲染），还有 `files.list` 文件夹列表、监控快照、断网适配器 / 历史、ARP 状态、系统工具图标地址与 AI 助手菜单入口（当前 130 项 PASS）。
-- AI 窗口本身由 `--aichat-check` 单独覆盖。
+- `--webui-full-check` 会额外初始化 SigXor，读取真实设置与服务状态、验证设置保存往返，用 `SendInput` 注入 `Ctrl+Alt+F10` 验证快捷键录制，并检查全部工具页、开发 / 熔岩工作区与文件预览（文本预览 / 保存、图片 / CSV / 二进制 / 压缩包 / PDF / SVG / 音频 / 字体 / Office / 文件夹类型，以及 Office 组件实际渲染），还有 `files.list` 文件夹列表、监控快照、断网适配器 / 历史、ARP 状态、系统工具图标地址（当前 127 项 PASS）。

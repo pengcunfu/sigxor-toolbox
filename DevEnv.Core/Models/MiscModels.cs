@@ -10,14 +10,8 @@ public sealed class AppConfig
     public bool DarkMode { get; set; }
     public string ShowWindowHotkey { get; set; } = "Ctrl+Alt+D";
 
-    /// <summary>全局唤起熔岩剪贴板。</summary>
-    public string ClipboardHotkey { get; set; } = "Ctrl+Space";
-
     /// <summary>全局唤起熔岩翻译。</summary>
     public string TranslatorHotkey { get; set; } = "Alt+Space";
-
-    /// <summary>全局唤起 AI 助手。</summary>
-    public string AiChatHotkey { get; set; } = "Ctrl+Alt+I";
 }
 
 /// <summary>
@@ -141,33 +135,4 @@ public sealed class HostsFileView
     public required string Path { get; init; }
     public string Text { get; init; } = string.Empty;
     public bool CanWrite { get; init; }
-}
-
-/// <summary>剪贴板保留窗口内的统计（总条数 / 文本 / 图片）。</summary>
-public sealed class ClipboardStatsView
-{
-    public int Total { get; init; }
-    public int Text { get; init; }
-    public int Image { get; init; }
-    public int RetentionDays { get; init; }
-}
-
-/// <summary>剪贴板历史一条（包装 DevEnv.Core.Clipboard 模型并补上图片绝对路径）。</summary>
-public sealed class ClipboardEntryView
-{
-    public required long Id { get; init; }
-    public required string Timestamp { get; init; }
-    public required string Type { get; init; }
-    public string? Text { get; init; }
-    public string? ImagePath { get; init; }
-    /// <summary>图片在磁盘上的绝对路径（宿主直接绑定图片控件），非图片为 null。</summary>
-    public string? ImageFullPath { get; init; }
-    /// <summary>图片文件大小（字节），非图片或文件缺失为 null。</summary>
-    public long? ImageBytes { get; init; }
-    /// <summary>图片像素宽度，读取失败为 null。</summary>
-    public int? ImageWidth { get; init; }
-    /// <summary>图片像素高度，读取失败为 null。</summary>
-    public int? ImageHeight { get; init; }
-    public string DisplayText { get; init; } = string.Empty;
-    public bool IsImage { get; init; }
 }

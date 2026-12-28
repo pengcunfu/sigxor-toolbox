@@ -3,7 +3,6 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Interop;
-using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using DevEnv.Core;
 using DevEnv.Core.ArpGuard.Services;
@@ -24,22 +23,19 @@ using WpfClipboard = System.Windows.Clipboard;
 namespace DevEnv.Host;
 
 /// <summary>
-/// 应用入口：托盘、全局热键、剪贴板轮询都在这里装配。
+/// 应用入口：托盘与全局热键都在这里装配。
 /// 关闭主窗只是隐藏（进托盘），只有显式退出或 Velopack 更新才真正 Shutdown。
 /// </summary>
 public partial class App : System.Windows.Application
 {
     /// <summary>仅用于 RegisterHotKey 的消息窗口，不承载任何功能页面。</summary>
     private HwndSource? _hotkeySource;
-    private DispatcherTimer? _aiChatHookWatchdog;
 
     private TrayIconHost? _tray;
     private GlobalHotkeys? _hotkeys;
     private HwndSourceHook? _hotkeyHook;
-    private ClipboardWatcher? _clipboardWatcher;
     private SigXorHost? _sigXor;
     private TranslatorWindow? _translatorWindow;
-    private AiChatWindow? _aiChatWindow;
     private bool _exiting;
 
     /// <summary>WebUI bridge 读取 SigXor 设置 / 语音服务状态用的模块入口。</summary>
@@ -122,16 +118,6 @@ public partial class App : System.Windows.Application
         {
             string report = webUiFullCheckIndex + 1 < e.Args.Length ? e.Args[webUiFullCheckIndex + 1] : "";
             RunWebShellFullProbeAsync(report);
-            return;
-        }
-
-        // AI 助手自检：独立窗口 / 站点目录 / WebView2 / JS 往返
-        int aiChatCheckIndex = Array.FindIndex(e.Args, a =>
-            string.Equals(a, AiChatProbe.Argument, StringComparison.OrdinalIgnoreCase));
-        if (aiChatCheckIndex >= 0)
-        {
-            string report = aiChatCheckIndex + 1 < e.Args.Length ? e.Args[aiChatCheckIndex + 1] : "";
-            RunAiChatProbeAsync(report);
             return;
         }
 
@@ -252,7 +238,7 @@ public partial class App : System.Windows.Application
         // Application.MainWindow）；热键挂在专用隐藏 HWND 上，功能页一律走工具窗。
         // 开发模式不参与单实例，也不监听正式实例的唤醒事件与文件转发管道；
         // 没有正式实例在运行时照常注册全局热键，否则 make run 调试时语音键 / 截图键 /
-        // 快捷键全部无反应。与正式版并存时跳过注册，连剪贴板监视也自建消息窗口。
+        // 快捷键全部无反应。与正式版并存时跳过注册。
         if (!DevMode.IsEnabled)
         {
             SingleInstance.StartActivateListener(Dispatcher, ShowMainWindow);
@@ -270,7 +256,6 @@ public partial class App : System.Windows.Application
         // 单击托盘 / 「显示主窗口」= 打开启动器（主窗口）
         _tray.MainWindowRequested += () => Dispatcher.InvokeAsync(ShowMainWindow);
         _tray.TranslatorRequested += () => Dispatcher.InvokeAsync(() => ShowTranslatorWindow(new TranslatorRequest { Visible = true }));
-        _tray.ClipboardRequested += () => Dispatcher.InvokeAsync(() => ShowClipboardWindow(true));
         _tray.ExitRequested += ExitApp;
 
         // SigXor 模块：文件快速预览 / 语音输入 / 区域截图 OCR 取色
@@ -289,10 +274,6 @@ public partial class App : System.Windows.Application
             Dispatcher.BeginInvoke(new Action(() => _sigXor?.ShowPreviewForPaths(fileArgs)),
                 System.Windows.Threading.DispatcherPriority.ApplicationIdle);
         }
-
-        _clipboardWatcher = new ClipboardWatcher(_hotkeySource);
-        _clipboardWatcher.Captured += OnClipboardCaptured;
-        StartupTrace.Mark("clipboard watcher");
 
         // 启动时带调试路由（DEVENV_START_PAGE）就只打开目标页 / 工具窗，不再额外弹主界面
         var startPage = Environment.GetEnvironmentVariable("DEVENV_START_PAGE");
@@ -494,49 +475,6 @@ public partial class App : System.Windows.Application
         Environment.Exit(exitCode);
     }
 
-    /// <summary>AI 助手自检：用临时 WebView2 用户目录，加载 about:blank，不访问外网。</summary>
-    private async void RunAiChatProbeAsync(string reportPath)
-    {
-        int exitCode = 1;
-        string userDataFolder = Path.Combine(
-            Path.GetTempPath(), "devenv-aichat-probe", Guid.NewGuid().ToString("N"));
-        try
-        {
-            Environment.SetEnvironmentVariable("DEVENV_WEBVIEW2_USER_DATA_FOLDER", userDataFolder);
-            CoreServices.Initialize();
-            ThemeManager.ApplyFromSettings();
-            exitCode = await AiChatProbe.RunAsync(
-                string.IsNullOrWhiteSpace(reportPath) ? [] : [reportPath]);
-        }
-        catch (Exception ex)
-        {
-            try
-            {
-                if (!string.IsNullOrWhiteSpace(reportPath))
-                    File.WriteAllText(reportPath, $"FATAL {ex}");
-            }
-            catch
-            {
-                // 报告写不出去时仍以非零退出码结束
-            }
-        }
-        finally
-        {
-            try
-            {
-                if (Directory.Exists(userDataFolder))
-                    Directory.Delete(userDataFolder, recursive: true);
-            }
-            catch
-            {
-                // WebView2 子进程可能仍持有文件，忽略
-            }
-        }
-
-        Shutdown(exitCode);
-        Environment.Exit(exitCode);
-    }
-
     /// <summary>Vue 壳完整自检：初始化 SigXor 后验证真实设置、服务状态与第二个 WebView2。</summary>
     private async void RunWebShellFullProbeAsync(string reportPath)
     {
@@ -655,8 +593,6 @@ public partial class App : System.Windows.Application
         // 更新器会等本进程退出后才替换 exe；任何清理步骤出错都不能拦住退出。
         try
         {
-            _clipboardWatcher?.Dispose();
-            _clipboardWatcher = null;
             try { CoreServices.ArpGuard.Dispose(); } catch { /* 已在退出路径 */ }
             if (_tray is not null)
             {
@@ -665,7 +601,6 @@ public partial class App : System.Windows.Application
                 _tray = null;
             }
 
-            try { _aiChatHookWatchdog?.Stop(); _aiChatHookWatchdog = null; } catch { /* 已在退出路径 */ }
             if (_hotkeyHook is not null && _hotkeySource is not null)
                 _hotkeySource.RemoveHook(_hotkeyHook);
             _hotkeyHook = null;
@@ -681,14 +616,6 @@ public partial class App : System.Windows.Application
             }
             catch { /* 已在退出路径 */ }
             _translatorWindow = null;
-
-            try
-            {
-                _aiChatWindow?.PrepareForExit();
-                _aiChatWindow?.Close();
-            }
-            catch { /* 已在退出路径 */ }
-            _aiChatWindow = null;
 
             WebShellHost.Close();
             try { _sigXor?.Dispose(); } catch { /* 已在退出路径 */ }        }
@@ -734,11 +661,8 @@ public partial class App : System.Windows.Application
         {
             _hotkeys = new GlobalHotkeys(hwnd);
             _hotkeys.ShowWindowPressed += ShowMainWindow;
-            _hotkeys.ClipboardPressed += () => ShowClipboardWindow(true);
             _hotkeys.TranslatorPressed += () =>
                 ShowTranslatorWindow(new TranslatorRequest { Visible = true, FillClipboard = true });
-            _hotkeys.AiChatPressed += () =>
-                ShowAiChatWindow(new AiChatRequest { Visible = true });
         }
         else
         {
@@ -754,22 +678,6 @@ public partial class App : System.Windows.Application
         source.AddHook(_hotkeyHook);
 
         ApplyGlobalHotkeys();
-        StartAiChatHookWatchdog();
-    }
-
-    /// <summary>
-    /// 低级键盘钩子被 Windows 静默卸载后靠定时重装恢复（UI 线程被窗口 / WebView2 初始化阻塞时会发生）。
-    /// </summary>
-    private void StartAiChatHookWatchdog()
-    {
-        if (_aiChatHookWatchdog is not null)
-            return;
-        _aiChatHookWatchdog = new DispatcherTimer(DispatcherPriority.Background, Dispatcher)
-        {
-            Interval = TimeSpan.FromSeconds(2),
-        };
-        _aiChatHookWatchdog.Tick += (_, _) => _hotkeys?.ReinstallAiChatHook();
-        _aiChatHookWatchdog.Start();
     }
 
     /// <summary>
@@ -778,20 +686,14 @@ public partial class App : System.Windows.Application
     private void ApplyGlobalHotkeys(bool notify = true)
     {
         string show = "Ctrl+Alt+D";
-        string clipboard = "Ctrl+Space";
         string translator = "Alt+Space";
-        string aiChat = "Ctrl+Alt+I";
         try
         {
             var cfg = CoreServices.Settings.GetConfig();
             if (!string.IsNullOrWhiteSpace(cfg.ShowWindowHotkey))
                 show = cfg.ShowWindowHotkey;
-            if (!string.IsNullOrWhiteSpace(cfg.ClipboardHotkey))
-                clipboard = cfg.ClipboardHotkey;
             if (!string.IsNullOrWhiteSpace(cfg.TranslatorHotkey))
                 translator = cfg.TranslatorHotkey;
-            if (!string.IsNullOrWhiteSpace(cfg.AiChatHotkey))
-                aiChat = cfg.AiChatHotkey;
         }
         catch
         {
@@ -802,12 +704,8 @@ public partial class App : System.Windows.Application
         {
             if (!_hotkeys.ApplyShowWindowHotkey(show) && notify)
                 ShowHotkeyFailure(show, "显示主窗口");
-            if (!_hotkeys.ApplyClipboardHotkey(clipboard) && notify)
-                ShowHotkeyFailure(clipboard, "熔岩剪贴板");
             if (!_hotkeys.ApplyTranslatorHotkey(translator) && notify)
                 ShowHotkeyFailure(translator, "熔岩翻译");
-            if (!_hotkeys.ApplyAiChatHotkey(aiChat) && notify)
-                ShowHotkeyFailure(aiChat, "AI 助手");
         }
     }
 
@@ -856,16 +754,6 @@ public partial class App : System.Windows.Application
         }));
     }
 
-    /// <summary>唤起熔岩剪贴板：显示主窗口并切换到 SPA 的剪贴板页。</summary>
-    internal void ShowClipboardWindow(bool visible)
-    {
-        if (!visible)
-            return;
-        // 预览模式下主窗口停在 /preview，先退出预览再切到剪贴板路由。
-        WebShellHost.ClosePreview();
-        WebShellHost.Open("/clipboard");
-    }
-
     private TranslatorWindow CreateTranslatorWindow()
     {
         var window = new TranslatorWindow();
@@ -880,41 +768,6 @@ public partial class App : System.Windows.Application
             catch
             {
                 // 环境创建失败由 TranslatorWindow 自己的错误状态提示
-            }
-        });
-        return window;
-    }
-
-    /// <summary>唤起 / 隐藏 AI 助手独立窗（WPF 外壳 + 独立 WebView2）。</summary>
-    internal void ShowAiChatWindow(AiChatRequest request)
-    {
-        Dispatcher.BeginInvoke(new Action(() =>
-        {
-            _aiChatWindow ??= CreateAiChatWindow();
-            if (!request.Visible)
-            {
-                _aiChatWindow.HideAndRelease();
-                return;
-            }
-
-            _aiChatWindow.ShowAndActivate();
-            _aiChatWindow.Apply(request);
-        }));
-    }
-
-    private AiChatWindow CreateAiChatWindow()
-    {
-        var window = new AiChatWindow();
-        _ = Dispatcher.InvokeAsync(async () =>
-        {
-            try
-            {
-                var env = await DevEnv.Host.WebView.WebView2EnvironmentFactory.GetSharedAsync();
-                window.AttachEnvironment(env);
-            }
-            catch
-            {
-                // 环境创建失败由 AiChatWindow 自己的状态提示
             }
         });
         return window;
@@ -942,24 +795,6 @@ public partial class App : System.Windows.Application
             Dispatcher.BeginInvoke(new Action(() =>
             {
                 try { WpfClipboard.SetText(text); } catch { /* 被占用 */ }
-            }));
-        HostCallbacks.SetClipboardImagePath += path =>
-            Dispatcher.BeginInvoke(new Action(() =>
-            {
-                try
-                {
-                    var bitmap = new BitmapImage();
-                    bitmap.BeginInit();
-                    bitmap.CacheOption = BitmapCacheOption.OnLoad;
-                    bitmap.UriSource = new Uri(path);
-                    bitmap.EndInit();
-                    bitmap.Freeze();
-                    WpfClipboard.SetImage(bitmap);
-                }
-                catch
-                {
-                    // ignore
-                }
             }));
         HostCallbacks.RestartElevated += asAdmin => Dispatcher.BeginInvoke(new Action(() => RestartProcess(asAdmin)));
         HostCallbacks.OnArpThreatDetected += item => Dispatcher.BeginInvoke(new Action(() =>
@@ -1000,7 +835,6 @@ public partial class App : System.Windows.Application
             OpenFeatureOrLauncher(tool);
         }));
         HostCallbacks.OnShowTranslator += request => Dispatcher.BeginInvoke(new Action(() => ShowTranslatorWindow(request)));
-        HostCallbacks.OnShowClipboard += visible => Dispatcher.BeginInvoke(new Action(() => ShowClipboardWindow(visible)));
         HostCallbacks.OnShowMainWindow += () => Dispatcher.BeginInvoke(new Action(ShowMainWindow));
         // 兼容旧回调：开发环境与熔岩环境已并入主窗口，监控仍打开对应独立工具
         HostCallbacks.OnShowDevelopmentWindow += () =>
@@ -1074,25 +908,6 @@ public partial class App : System.Windows.Application
         catch (Exception ex)
         {
             System.Windows.MessageBox.Show($"无法重启: {ex.Message}", "燧岚工具箱", MessageBoxButton.OK, MessageBoxImage.Warning);
-        }
-    }
-
-    #endregion
-
-    #region 剪贴板历史
-
-    private static void OnClipboardCaptured(ClipboardCapture capture)
-    {
-        try
-        {
-            if (capture.Kind == "text")
-                _ = CoreServices.Clipboard.CaptureText(capture.Text ?? string.Empty);
-            else if (capture.PngBytes is not null)
-                _ = CoreServices.Clipboard.CaptureImage(capture.PngBytes);
-        }
-        catch
-        {
-            // 写库失败不影响主流程
         }
     }
 

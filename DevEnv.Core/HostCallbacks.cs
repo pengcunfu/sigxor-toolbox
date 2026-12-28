@@ -2,7 +2,7 @@ using DevEnv.Core.ArpGuard.Models;
 
 namespace DevEnv.Core;
 
-/// <summary>由 WPF 宿主注入的 UI 回调（文件对话框、托盘、熔岩翻译、剪贴板写入等）。</summary>
+/// <summary>由 WPF 宿主注入的 UI 回调（文件对话框、托盘、熔岩翻译、文本复制等）。</summary>
 public static class HostCallbacks
 {
     public static Func<string?>? PickExecutable { get; set; }
@@ -12,7 +12,6 @@ public static class HostCallbacks
     public static Action<bool>? OnTrayIconChanged { get; set; }
     public static Action<string?>? OnActivateTab { get; set; }
     public static Action<TranslatorRequest>? OnShowTranslator { get; set; }
-    public static Action<bool>? OnShowClipboard { get; set; }
     /// <summary>显示并激活主窗口（从托盘、启动器等入口唤回）。</summary>
     public static Action? OnShowMainWindow { get; set; }
     /// <summary>兼容旧入口：打开「开发环境」独立工具窗。</summary>
@@ -24,7 +23,6 @@ public static class HostCallbacks
     /// <summary>data.json 中的全局快捷键或 Win 键开关变化，宿主重新读取并注册。</summary>
     public static Action? OnGlobalHotkeysChanged { get; set; }
     public static Action<string>? SetClipboardText { get; set; }
-    public static Action<string>? SetClipboardImagePath { get; set; }
     public static Action<bool>? RestartElevated { get; set; }
 
     // ARP 防护：后台监控发现高危事件时由宿主弹托盘气泡

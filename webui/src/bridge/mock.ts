@@ -424,23 +424,6 @@ export function handleMockRequest(request: { id: number; method: string; params?
     case 'preview.openLegacy':
       return { ok: true, message: '预览操作成功（浏览器模拟）' }
 
-    case 'clipboard.list':
-      return {
-        items: [
-          { id: 1, timestamp: '2026-12-11 10:00:00', type: 'text', text: '浏览器模拟剪贴板文本', imagePath: null, imageFullPath: null, imageBytes: null, imageWidth: null, imageHeight: null, displayText: '2026-12-11 10:00:00\n浏览器模拟剪贴板文本', isImage: false, imageUrl: null },
-        ],
-        stats: { total: 1, text: 1, image: 0, retentionDays: 3 },
-      }
-
-    case 'clipboard.stats':
-      return { total: 1, text: 1, image: 0, retentionDays: 3 }
-
-    case 'clipboard.paste':
-    case 'clipboard.delete':
-    case 'clipboard.clear':
-    case 'clipboard.export':
-      return { ok: true, message: '剪贴板操作成功（浏览器模拟）' }
-
     case 'netrepair.diagnose':
       emitMockEvent('netrepair.diagnose.done', {
         timestamp: new Date().toISOString(),
@@ -622,12 +605,6 @@ export function handleMockRequest(request: { id: number; method: string; params?
     case 'translator.open':
       return { ok: true, message: '已请求打开熔岩翻译（浏览器模拟）' }
 
-    case 'aichat.open':
-      return { ok: true, message: '已请求打开 AI 助手（浏览器模拟）' }
-
-    case 'clipboard.open':
-      return { ok: true, message: '已请求打开熔岩剪贴板（浏览器模拟）' }
-
     case 'window.hide':
       return { ok: true, message: '已请求隐藏主窗口（浏览器模拟）' }
 
@@ -648,9 +625,7 @@ function mockConfig() {
     language: 'zh-CN',
     darkMode: false,
     showWindowHotkey: 'Ctrl+Alt+D',
-    clipboardHotkey: 'Ctrl+Space',
     translatorHotkey: 'Alt+Space',
-    aiChatHotkey: 'Ctrl+Alt+I',
   }
 }
 
@@ -743,14 +718,14 @@ function item(
   category: string,
   description: string,
   color: string,
-  action: 'tool' | 'system' | 'translator' | 'clipboard' | 'aichat' | 'placeholder',
+  action: 'tool' | 'system' | 'translator' | 'placeholder',
 ) {
   return { id, title, category, description, glyph: '', color, action }
 }
 
 function mockCatalog() {
   return {
-    toolCount: 21,
+    toolCount: 18,
     generatedAt: new Date().toISOString(),
     groups: [
       {
@@ -762,8 +737,6 @@ function mockCatalog() {
             name: '窗口入口',
             items: [
               item('translator', '熔岩翻译', '窗口入口', '翻译剪贴板文本', '#EA580C', 'translator'),
-              item('clipboard', '熔岩剪贴板', '窗口入口', '剪贴板历史与图片', '#7C3AED', 'clipboard'),
-              item('ai-chat', 'AI 助手', '窗口入口', '聚合常用 AI 对话站点', '#0EA5E9', 'aichat'),
             ],
           },
           {

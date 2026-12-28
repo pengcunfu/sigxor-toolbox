@@ -62,9 +62,7 @@ const captureHint = computed(() => {
       />
       <div class="hotkey-list">
         <HotkeyInput v-model="config.showWindowHotkey" label="显示主窗口" />
-        <HotkeyInput v-model="config.clipboardHotkey" label="熔岩剪贴板" />
         <HotkeyInput v-model="config.translatorHotkey" label="熔岩翻译" />
-        <HotkeyInput v-model="config.aiChatHotkey" label="AI 助手" />
       </div>
     </el-card>
 

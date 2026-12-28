@@ -6,7 +6,6 @@ import WorkspacePage from '@/pages/WorkspacePage.vue'
 import DevEnvWorkspace from '@/workspaces/DevEnvWorkspace.vue'
 import LavaWorkspace from '@/workspaces/LavaWorkspace.vue'
 import ToolPlaceholderPage from '@/pages/ToolPlaceholderPage.vue'
-import ClipboardPage from '@/pages/ClipboardPage.vue'
 
 const PreviewPage = () => import('@/pages/PreviewPage.vue')
 
@@ -51,7 +50,6 @@ const router = createRouter({
     { path: '/tools/network', component: NetworkToolPage, props: { mode: 'traffic' }, meta: { title: '网络监控' } },
     { path: '/tools/ports', component: NetworkToolPage, props: { mode: 'ports' }, meta: { title: '端口管理' } },
     { path: '/tools/speed', component: NetworkToolPage, props: { mode: 'speed' }, meta: { title: '网络测速' } },
-    { path: '/clipboard', component: ClipboardPage, meta: { title: '熔岩剪贴板' } },
     { path: '/preview', component: PreviewPage, meta: { title: '文件预览' } },
     { path: '/tools/net-repair', component: NetworkRepairToolPage, meta: { title: '断网修复' } },
     { path: '/tools/arp-guard', component: ArpGuardToolPage, meta: { title: 'ARP 防护' } },

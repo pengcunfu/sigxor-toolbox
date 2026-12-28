@@ -21,9 +21,7 @@ public sealed class SettingsService
             Language = json.Value<string>("Language") ?? "zh-CN",
             DarkMode = json.Value<bool?>("DarkMode") == true,
             ShowWindowHotkey = json.Value<string>("ShowWindowHotkey") ?? "Ctrl+Alt+D",
-            ClipboardHotkey = json.Value<string>("ClipboardHotkey") ?? "Ctrl+Space",
             TranslatorHotkey = json.Value<string>("TranslatorHotkey") ?? "Alt+Space",
-            AiChatHotkey = json.Value<string>("AiChatHotkey") ?? "Ctrl+Alt+I",
         };
     }
 
@@ -54,31 +52,23 @@ public sealed class SettingsService
     /// <summary>保存全局快捷键，并通知宿主重新注册热键。</summary>
     public OperationResult SaveHotkeys(
         string showWindowHotkey,
-        string clipboardHotkey,
-        string translatorHotkey,
-        string aiChatHotkey)
+        string translatorHotkey)
     {
         var errors = HotkeyValidator.ValidateBindings(
         [
             ("显示主窗口", showWindowHotkey),
-            ("熔岩剪贴板", clipboardHotkey),
             ("熔岩翻译", translatorHotkey),
-            ("AI 助手", aiChatHotkey),
         ]);
         if (errors.Count > 0)
             return OperationResult.Fail(errors[0].Message);
 
         HotkeyParser.TryParse(showWindowHotkey, out HotkeyGesture show);
-        HotkeyParser.TryParse(clipboardHotkey, out HotkeyGesture clipboard);
         HotkeyParser.TryParse(translatorHotkey, out HotkeyGesture translator);
-        HotkeyParser.TryParse(aiChatHotkey, out HotkeyGesture aiChat);
 
         var patch = new Newtonsoft.Json.Linq.JObject
         {
             ["ShowWindowHotkey"] = HotkeyParser.FormatCanonical(show),
-            ["ClipboardHotkey"] = HotkeyParser.FormatCanonical(clipboard),
             ["TranslatorHotkey"] = HotkeyParser.FormatCanonical(translator),
-            ["AiChatHotkey"] = HotkeyParser.FormatCanonical(aiChat),
         };
 
         _store.SaveConfig(patch);

@@ -13,7 +13,7 @@ export interface AppInfo {
   webUi: string
 }
 
-export type CatalogAction = 'tool' | 'system' | 'translator' | 'clipboard' | 'aichat' | 'placeholder' | 'route'
+export type CatalogAction = 'tool' | 'system' | 'translator' | 'placeholder' | 'route'
 
 export interface CatalogItem {
   id: string
@@ -54,9 +54,7 @@ export interface AppConfig {
   language: string
   darkMode: boolean
   showWindowHotkey: string
-  clipboardHotkey: string
   translatorHotkey: string
-  aiChatHotkey: string
 }
 
 export interface OperationResult {
@@ -516,17 +514,13 @@ export interface Api {
   'settings.saveHotkeys': {
     params: {
       showWindowHotkey: string
-      clipboardHotkey: string
       translatorHotkey: string
-      aiChatHotkey: string
     }
     result: OperationResult
   }
   'tool.open': { params: { id: string }; result: OperationResult }
   'system.run': { params: { key: string }; result: OperationResult }
   'translator.open': { params: { text?: string }; result: OperationResult }
-  'aichat.open': { params: { siteId?: string; url?: string }; result: OperationResult }
-  'clipboard.open': { params: void; result: OperationResult }
   'window.hide': { params: void; result: OperationResult }
   'hotkeys.beginCapture': { params: void; result: OperationResult }
   'hotkeys.cancelCapture': { params: void; result: OperationResult }
@@ -692,18 +686,6 @@ export interface Api {
   'arp.repairAll': { params: void; result: OperationResult }
   'arp.scanLan': { params: void; result: OperationResult }
   'arp.clearEvents': { params: void; result: OperationResult }
-  'clipboard.list': {
-    params: { search?: string; type?: string }
-    result: { items: ClipboardEntry[]; stats: ClipboardStats }
-  }
-  'clipboard.stats': { params: void; result: ClipboardStats }
-  'clipboard.paste': { params: { id: number }; result: OperationResult }
-  'clipboard.delete': { params: { id: number }; result: OperationResult }
-  'clipboard.clear': {
-    params: { mode: string; type?: string }
-    result: OperationResult
-  }
-  'clipboard.export': { params: void; result: OperationResult }
   'preview.current': { params: void; result: { paths: string[] } }
   'preview.close': { params: void; result: OperationResult }
   'preview.openLegacy': { params: { path: string }; result: OperationResult }
@@ -1228,28 +1210,6 @@ export interface ArpGuardSnapshot {
   devices: ArpDevice[]
   bindings: ArpBinding[]
   events: ArpEvent[]
-}
-
-export interface ClipboardEntry {
-  id: number
-  timestamp: string
-  type: string
-  text: string | null
-  imagePath: string | null
-  imageFullPath: string | null
-  imageBytes: number | null
-  imageWidth: number | null
-  imageHeight: number | null
-  displayText: string
-  isImage: boolean
-  imageUrl: string | null
-}
-
-export interface ClipboardStats {
-  total: number
-  text: number
-  image: number
-  retentionDays: number
 }
 
 export interface PreviewEntry {

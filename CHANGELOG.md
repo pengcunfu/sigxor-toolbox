@@ -4,6 +4,22 @@
 
 格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [2.3.29] - 2026-12-28
+
+### Changed
+- 熔岩剪贴板独立为单独项目 SigXorClipboard（`..\SigXorClipboard`，纯 WPF）：DevEnv 移除顶部菜单与工具目录的「熔岩剪贴板」入口、`Ctrl+Space` 热键、`clipboard.open` / `clipboard.list` / `clipboard.stats` / `clipboard.paste` / `clipboard.delete` / `clipboard.clear` / `clipboard.export` bridge 接口、`#/clipboard` 路由与快捷键设置项，工具目录与前端菜单不再显示熔岩剪贴板（实用工具 18 项）；`clipboard.setText` 与 `SetClipboardText` 仅保留给页面内复制按钮
+
+### Removed
+- 移除 DevEnv 内置熔岩剪贴板：删除 `DevEnv.Core/Clipboard` 历史库 / 配置 / 图片尺寸解析、`DevEnv.Core/Services/ClipboardService`、宿主 `ClipboardWatcher`、`Windows/ClipboardPage.vue`、`docs/Clipboard.md` 与对应单元测试；`data.json` 的 `Config.ClipboardHotkey` 不再读写，`HostCallbacks.OnShowClipboard` / `SetClipboardImagePath` 与 `GlobalHotkeys` 剪贴板热键同步删除；旧数据目录 `文档\FNSoftware\DevEnv\Clipboard` 保留原样，供 SigXorClipboard 首次启动导入
+
+## [2.3.28] - 2026-12-28
+
+### Changed
+- AI 助手独立为单独项目 SigXorAI（`..\SigXorAI`）：DevEnv 移除 AI 助手菜单入口、`Ctrl+Alt+I` 热键、`aichat.open` bridge 接口与快捷键设置项，工具目录与前端菜单不再显示 AI 助手（实用工具 19 项）
+
+### Removed
+- 移除 DevEnv 内置 AI 助手：删除 `DevEnv.Core/AiChat` 站点目录与配置服务、`AiChatRequest`、独立窗 `Windows/AiChatWindow` 与站点图标 `Windows/AiChatIcons.xaml`、`--aichat-check` 自检、`DevEnv/Resources/icons/ai` 图标源与单元测试；`GlobalHotkeys` 不再保留带 Win 修饰的低级键盘钩子兜底，`data.json` 的 `Config.AiChatHotkey` 不再读写
+
 ## [2.3.27] - 2026-12-28
 
 ### Changed

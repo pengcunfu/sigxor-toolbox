@@ -18,12 +18,11 @@ public sealed class HotkeyValidatorTests
         var errors = HotkeyValidator.ValidateBindings(
         [
             ("显示主窗口", "Ctrl+Alt+D"),
-            ("AI 助手", "Win+Space"),
             ("熔岩翻译", "Alt+Space"),
-            ("熔岩剪贴板", "Win+Space"),
+            ("语音输入", "Alt+Space"),
         ]);
 
         Assert.Single(errors);
-        Assert.Equal("熔岩剪贴板", errors[0].Id);
+        Assert.Equal("语音输入", errors[0].Id);
     }
 }
