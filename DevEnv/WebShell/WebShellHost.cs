@@ -7,7 +7,7 @@ namespace DevEnv.Host.WebShell;
 
 /// <summary>
 /// Vue 主窗口宿主：单实例、单 WebView2。托盘、热键、二次启动、DEVENV_START_PAGE
-/// 都从这里打开；熔岩翻译也复用这个 WebView2 加载外部翻译站。
+/// 都从这里打开。
 /// </summary>
 public static class WebShellHost
 {

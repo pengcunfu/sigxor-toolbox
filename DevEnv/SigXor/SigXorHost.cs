@@ -9,7 +9,6 @@ using DevEnv.Core.SigXor.Toolkit;
 using DevEnv.Host.Infrastructure;
 using DevEnv.Host.SigXor.Services;
 using DevEnv.Host.SigXor.Toolkit.Capture;
-using DevEnv.Host.SigXor.Toolkit.Voice;
 using DevEnv.Host.SigXor.ViewModels;
 using DevEnv.Host.SigXor.Views;
 
@@ -37,7 +36,6 @@ public sealed class SigXorHost : IDisposable
     private DispatcherTimer? _hotkeyWatchdog;
     private WpfScreenService? _screens;
     private ShellPreviewService? _shellPreview;
-    private VoiceInputService? _voiceService;
     private ScreenshotService? _screenshotService;
 
     private UpdateWindow? _updateWindow;
@@ -52,24 +50,13 @@ public sealed class SigXorHost : IDisposable
     /// <summary>模块已初始化完成（热键钩子、后台服务就位）。</summary>
     public bool IsInitialized { get; private set; }
 
-    /// <summary>语音服务是否正在运行。</summary>
-    public bool IsVoiceServiceRunning => _voiceService?.IsRunning == true;
-
-    /// <summary>语音服务是否正在处理一次识别。</summary>
-    public bool IsVoiceServiceProcessing => _voiceService?.IsProcessing == true;
-
-    /// <summary>语音服务当前状态文案。</summary>
-    public string VoiceStatusMessage => _voiceService?.Status.Message
-        ?? (IsVoiceServiceRunning ? "运行中" : "未运行");
-
     /// <summary>当前快捷键说明（供「服务与模型」页展示）。</summary>
     public string CurrentShortcutHint
     {
         get
         {
             var settings = _settings.Current;
-            return $"语音：{ShortcutDefinition.FormatVoiceShortcut(settings.Voice.Shortcut)}；"
-                 + $"截屏：{ShortcutDefinition.FormatCaptureModifier(settings.Capture.Modifier, settings.Voice.Shortcut, settings.Capture.AllowBareBacktick)}；"
+            return $"截屏：{ShortcutDefinition.FormatCaptureModifier(settings.Capture.Modifier, settings.Capture.AllowBareBacktick)}；"
                  + $"文件预览：{ShortcutDefinition.FormatPreviewShortcut(settings.Preview.OpenShortcut)}；"
                  + $"关闭预览：{ShortcutDefinition.FormatPreviewShortcut(settings.Preview.CloseShortcut)}。";
         }
@@ -88,7 +75,6 @@ public sealed class SigXorHost : IDisposable
         if (incoming is null)
             throw new ArgumentNullException(nameof(incoming));
 
-        incoming.Voice ??= new VoiceSettings();
         incoming.Capture ??= new CaptureSettings();
         incoming.Preview ??= new PreviewSettings();
         incoming.Ui ??= new UiSettings();
@@ -97,8 +83,6 @@ public sealed class SigXorHost : IDisposable
         RequireRange(incoming.HexFontSize, 8, 32, "十六进制字号");
         if (incoming.BytesPerRow < 8 || incoming.BytesPerRow > 32)
             throw new ArgumentOutOfRangeException(nameof(incoming.BytesPerRow), "每行字节数需在 8–32 之间。");
-        RequireRange(incoming.Voice.HoldThresholdSeconds, 0.1, 5, "长按阈值");
-        RequireRange(incoming.Voice.TypingDelay, 0, 2, "输入延迟");
 
         var settings = _settings.Current;
 
@@ -110,16 +94,6 @@ public sealed class SigXorHost : IDisposable
         settings.TextFontSize = incoming.TextFontSize;
         settings.HexFontSize = incoming.HexFontSize;
         settings.BytesPerRow = incoming.BytesPerRow;
-
-        settings.Voice.Shortcut = ShortcutDefinition.NormalizeVoiceShortcut(incoming.Voice.Shortcut);
-        settings.Voice.HoldThresholdSeconds = incoming.Voice.HoldThresholdSeconds;
-        settings.Voice.Engine = string.IsNullOrWhiteSpace(incoming.Voice.Engine) ? "sensevoice" : incoming.Voice.Engine;
-        settings.Voice.Language = string.IsNullOrWhiteSpace(incoming.Voice.Language) ? "auto" : incoming.Voice.Language;
-        settings.Voice.UseClipboard = incoming.Voice.UseClipboard;
-        settings.Voice.TypingDelay = incoming.Voice.TypingDelay;
-        settings.Voice.AutoStartService = incoming.Voice.AutoStartService;
-        settings.Voice.DebugMode = incoming.Voice.DebugMode;
-        settings.Voice.SaveAudioFiles = incoming.Voice.SaveAudioFiles;
 
         settings.Capture.Enabled = incoming.Capture.Enabled;
         settings.Capture.Modifier = ShortcutDefinition.NormalizeCaptureModifier(incoming.Capture.Modifier);
@@ -153,11 +127,8 @@ public sealed class SigXorHost : IDisposable
     /// <summary>模块产生的通知（气泡提示），由宿主转发到托盘。</summary>
     public event Action<string, string>? NotificationRequested;
 
-    /// <summary>语音服务状态变化，由宿主转发到托盘菜单。</summary>
-    public event Action<VoiceServiceStatus>? VoiceStatusChanged;
-
     /// <summary>
-    /// 初始化模块：迁移旧配置、注册语法高亮、装配热键路由与三个后台服务。
+    /// 初始化模块：迁移旧配置、注册语法高亮、装配热键路由与两个后台服务。
     /// </summary>
     /// <param name="silent">静默启动（开机自启时不弹气泡、不检查更新）。</param>
     public void Initialize(bool silent = false)
@@ -172,8 +143,8 @@ public sealed class SigXorHost : IDisposable
         SyntaxHighlightingService.Initialize();
 
         // 全局键盘钩子：资源管理器里按空格预览。
-        // 钩子必须先于各服务创建，三个服务都注册到同一个路由上：
-        //   截图 300 > 语音 200 > 预览 100（优先级高的先拿到按键）
+        // 钩子必须先于各服务创建，两个服务都注册到同一个路由上：
+        //   截图 300 > 预览 100（优先级高的先拿到按键）
         _hotkeyRouter = new GlobalHotkeyRouter();
         _hotkeys = new GlobalHotkeyService
         {
@@ -183,14 +154,11 @@ public sealed class SigXorHost : IDisposable
         _screens = new WpfScreenService();
 
         _shellPreview = new ShellPreviewService(_settings, _backup, _dispatcher, _hotkeyRouter);
-        _voiceService = new VoiceInputService(_settings, _hotkeyRouter, _screens, _dispatcher);
-        _voiceService.NotificationRequested += (title, message) => NotificationRequested?.Invoke(title, message);
-        _voiceService.StatusChanged += (_, status) => VoiceStatusChanged?.Invoke(status);
 
         _screenshotService = new ScreenshotService(_settings, _hotkeyRouter, _screens, _dispatcher);
         _screenshotService.NotificationRequested += (title, message) => NotificationRequested?.Invoke(title, message);
 
-        // 开发模式在没有正式实例运行时仍注册低级键盘钩子（语音键 / 截图 / 空格预览），
+        // 开发模式在没有正式实例运行时仍注册低级键盘钩子（截图 / 空格预览），
         // 只有与正式版并存时才跳过，避免两个实例同时响应。
         if (DevMode.ShouldRegisterHotkeys())
         {
@@ -201,13 +169,6 @@ public sealed class SigXorHost : IDisposable
         // 后台预热 WebView2 环境与各预览宿主，缩短 md / pdf / office 首次预览等待
         WebViewHostPool.StartWarmup(_dispatcher);
 
-        if (_settings.Current.Voice.AutoStartService
-            && !string.Equals(
-                Environment.GetEnvironmentVariable("DEVENV_DISABLE_VOICE_AUTOSTART"),
-                "1",
-                StringComparison.Ordinal))
-            _ = _voiceService.TryAutoStartAsync();
-
         if (!silent)
             CheckForUpdatesOnStartup();
 
@@ -217,7 +178,7 @@ public sealed class SigXorHost : IDisposable
     /// <summary>
     /// 低级键盘钩子看门狗。Windows 在钩子回调超过 LowLevelHooksTimeout 后会静默卸载
     /// WH_KEYBOARD_LL，且没有 API 能查询状态；UI 线程被 WebView2 初始化、大图片 /
-    /// Office 预览阻塞时就会触发，表现为空格预览、截图、语音偶发全部失灵。定时重挂一次
+    /// Office 预览阻塞时就会触发，表现为空格预览、截图偶发全部失灵。定时重挂一次
     /// 代价可以忽略，大约 15 秒内自动恢复。
     /// </summary>
     private void StartHotkeyWatchdog()
@@ -240,12 +201,6 @@ public sealed class SigXorHost : IDisposable
     /// <summary>开始区域截图（拖动选区 → 工具条 → OCR / 取色 / 保存）。</summary>
     public void StartCapture() => _screenshotService?.StartCapture();
 
-    /// <summary>启动语音服务。</summary>
-    public void StartVoiceService() => _ = _voiceService?.StartServiceAsync();
-
-    /// <summary>停止语音服务。</summary>
-    public void StopVoiceService() => _voiceService?.StopService();
-
     /// <summary>打开设置：SPA 设置页对应页签。</summary>
     public void OpenSettings(SettingsSection section = SettingsSection.General)
     {
@@ -258,7 +213,6 @@ public sealed class SigXorHost : IDisposable
         string tab = section switch
         {
             SettingsSection.Hotkeys => "hotkeys",
-            SettingsSection.Voice => "voice",
             SettingsSection.Service => "service",
             _ => "general",
         };
@@ -327,7 +281,6 @@ public sealed class SigXorHost : IDisposable
 
         try { _updateWindow?.Close(); } catch { }
         try { _hotkeyWatchdog?.Stop(); _hotkeyWatchdog = null; } catch { }
-        try { _voiceService?.Dispose(); } catch { }
         try { _screenshotService?.Dispose(); } catch { }
         try { _shellPreview?.Dispose(); } catch { }
         try { WebViewHostPool.DisposeAll(); } catch { }

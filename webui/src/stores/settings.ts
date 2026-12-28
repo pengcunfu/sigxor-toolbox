@@ -63,7 +63,6 @@ export const useSettingsStore = defineStore('settings', {
       try {
         const result = await rpc.invoke('settings.saveHotkeys', {
           showWindowHotkey: this.config.showWindowHotkey,
-          translatorHotkey: this.config.translatorHotkey,
         })
         if (!silent) {
           if (result.ok) ElMessage.success(result.message || '快捷键已保存')

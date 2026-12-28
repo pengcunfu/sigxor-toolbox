@@ -13,7 +13,7 @@ export interface AppInfo {
   webUi: string
 }
 
-export type CatalogAction = 'tool' | 'system' | 'translator' | 'placeholder' | 'route'
+export type CatalogAction = 'tool' | 'system' | 'placeholder' | 'route'
 
 export interface CatalogItem {
   id: string
@@ -54,27 +54,11 @@ export interface AppConfig {
   language: string
   darkMode: boolean
   showWindowHotkey: string
-  translatorHotkey: string
 }
 
 export interface OperationResult {
   ok: boolean
   message: string
-}
-
-export interface VoiceSettings {
-  shortcut: string
-  holdThresholdSeconds: number
-  engine: string
-  language: string
-  useClipboard: boolean
-  typingDelay: number
-  sampleRate?: number
-  channels?: number
-  bitDepth?: number
-  autoStartService: boolean
-  debugMode: boolean
-  saveAudioFiles: boolean
 }
 
 export interface CaptureSettings {
@@ -105,7 +89,6 @@ export interface SigXorSettings {
   autoStartEnabled: boolean
   checkUpdatesOnStartup: boolean
   trayHintShown: boolean
-  voice: VoiceSettings
   capture: CaptureSettings
   preview: PreviewSettings
   ui: UiSettings
@@ -122,14 +105,6 @@ export interface ComponentStatus {
 
 export interface SigXorServiceStatus {
   available: boolean
-  voiceInstalled?: boolean
-  voiceRunning?: boolean
-  voiceProcessing?: boolean
-  voiceStatus?: string
-  speechInstalled?: boolean
-  speechLegacy?: boolean
-  speechSize?: number
-  speechStatus?: string
   ocrReady?: boolean
   ocrLegacy?: boolean
   ocrSize?: number
@@ -514,13 +489,11 @@ export interface Api {
   'settings.saveHotkeys': {
     params: {
       showWindowHotkey: string
-      translatorHotkey: string
     }
     result: OperationResult
   }
   'tool.open': { params: { id: string }; result: OperationResult }
   'system.run': { params: { key: string }; result: OperationResult }
-  'translator.open': { params: { text?: string }; result: OperationResult }
   'window.hide': { params: void; result: OperationResult }
   'hotkeys.beginCapture': { params: void; result: OperationResult }
   'hotkeys.cancelCapture': { params: void; result: OperationResult }
@@ -530,11 +503,9 @@ export interface Api {
   'sigxor.component.install': { params: { id: string }; result: OperationResult }
   'sigxor.component.remove': { params: { id: string }; result: OperationResult }
   'sigxor.component.openFolder': { params: { id: string }; result: OperationResult }
-  'sigxor.voice.start': { params: void; result: OperationResult }
-  'sigxor.voice.stop': { params: void; result: OperationResult }
-  'sigxor.model.download': { params: { kind: 'speech' | 'ocr' }; result: OperationResult }
-  'sigxor.model.delete': { params: { kind: 'speech' | 'ocr' }; result: OperationResult }
-  'sigxor.model.openFolder': { params: { kind: 'speech' | 'ocr' }; result: OperationResult }
+  'sigxor.model.download': { params: { kind: 'ocr' }; result: OperationResult }
+  'sigxor.model.delete': { params: { kind: 'ocr' }; result: OperationResult }
+  'sigxor.model.openFolder': { params: { kind: 'ocr' }; result: OperationResult }
   'sigxor.models.migrate': { params: void; result: OperationResult }
   'update.check': { params: void; result: UpdateCheckResult }
   'update.status': { params: void; result: UpdateStatus }

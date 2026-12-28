@@ -2,7 +2,7 @@ namespace DevEnv.Host.Infrastructure;
 
 /// <summary>
 /// 顶部工具菜单的分组定义：顶部菜单按分组渲染一级菜单（实用工具 / 系统工具），
-/// 「实用工具」内含窗口入口、文本编码、文件图像、监控与系统维护分类，分类作为二级子菜单。
+/// 「实用工具」内含文本编码、文件图像、监控与系统维护分类，分类作为二级子菜单。
 /// </summary>
 /// <param name="Id">路由与前端 data-testid 使用的分组 id。</param>
 /// <param name="Title">页签与菜单标题。</param>
@@ -20,11 +20,10 @@ public sealed record ToolGroupDefinition(
 /// </summary>
 public static class ToolCatalog
 {
-    /// <summary>「实用工具」一级菜单：窗口入口、文本编码、文件图像、监控、系统维护。</summary>
+    /// <summary>「实用工具」一级菜单：文本编码、文件图像、监控、系统维护。</summary>
     public static IReadOnlyList<(string Key, string Name, string Category, string Description, string Glyph, string Color)>
         UtilityDefinitions { get; } =
     [
-        ("translator", "熔岩翻译", "窗口入口", "翻译剪贴板文本", "", "#EA580C"),
         ("codec", "编码工具箱", "文本与编码", "编解码 / 加解密 / 哈希 / 时间", "", "#4F46E5"),
         ("image", "图像格式转换器", "文件与图像", "图像格式转换与压缩", "", "#16A34A"),
         ("file-tools", "文件解锁与粉碎", "文件与图像", "解除占用与安全粉碎", "", "#0369A1"),
@@ -73,7 +72,6 @@ public static class ToolCatalog
         ("color", "颜色工具"),
         ("sysinfo", "系统信息"),
         ("wifi-password", "WiFi 密码查看器"),
-        ("voice-input", "语音输入"),
     ];
 
     public static bool IsTool(string id) =>

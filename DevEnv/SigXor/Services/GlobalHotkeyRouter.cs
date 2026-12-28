@@ -51,7 +51,7 @@ public sealed class GlobalHotkeyRouter
 
     public bool HandleKeyDown(int vkCode)
     {
-        // 设置页录制快捷键期间，让按键直接到达录制控件，不触发截图 / 语音 / 预览
+        // 设置页录制快捷键期间，让按键直接到达录制控件，不触发截图 / 预览
         if (HotkeyCaptureState.IsCapturing) return false;
 
         foreach (Registration handler in Snapshot())

@@ -69,7 +69,6 @@ public sealed class ConfigStore
         ["Language"] = "zh-CN",
         ["DarkMode"] = false,
         ["ShowWindowHotkey"] = "Ctrl+Alt+D",
-        ["TranslatorHotkey"] = "Alt+Space",
         ["ConfigVersion"] = 3,
     };
 }

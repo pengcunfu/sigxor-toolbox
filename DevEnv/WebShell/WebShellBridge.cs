@@ -31,9 +31,7 @@ using DevEnv.Core.Wifi.Services;
 using DevEnv.Host.Infrastructure;
 using DevEnv.Host.SigXor;
 using DevEnv.Host.SigXor.Services;
-using DevEnv.Host.SigXor.Toolkit.Models;
 using DevEnv.Host.SigXor.Toolkit.Ocr;
-using DevEnv.Host.SigXor.Toolkit.Voice;
 using DevEnv.Host.Themes;
 using Microsoft.Web.WebView2.Core;
 
@@ -86,7 +84,6 @@ internal sealed class WebShellBridge : IDisposable
         ["net-repair"] = "/tools/net-repair",
         ["arp-guard"] = "/tools/arp-guard",
         ["wifi-password"] = "/tools/wifi-password",
-        ["voice-input"] = "/tools/voice-input",
     };
 
     /// <summary>系统工具菜单里已经能直接进 Vue 页面的 key。</summary>
@@ -228,8 +225,7 @@ internal sealed class WebShellBridge : IDisposable
             case "settings.saveHotkeys":
             {
                 string show = GetString(parameters, "showWindowHotkey") ?? "";
-                string translator = GetString(parameters, "translatorHotkey") ?? "";
-                OperationResult result = CoreServices.Settings.SaveHotkeys(show, translator);
+                OperationResult result = CoreServices.Settings.SaveHotkeys(show);
                 return new OperationDto { Ok = result.Ok, Message = result.DisplayMessage };
             }
 
@@ -304,28 +300,10 @@ internal sealed class WebShellBridge : IDisposable
             case "sigxor.component.openFolder":
                 return OpenComponentFolder(GetString(parameters, "id") ?? "");
 
-            case "sigxor.voice.start":
-            {
-                SigXorHost? sigxor = (Application.Current as App)?.SigXorModule;
-                if (sigxor is null)
-                    return new OperationDto { Ok = false, Message = "SigXor 模块尚未初始化" };
-                sigxor.StartVoiceService();
-                return new OperationDto { Ok = true, Message = "正在启动语音服务" };
-            }
-
-            case "sigxor.voice.stop":
-            {
-                SigXorHost? sigxor = (Application.Current as App)?.SigXorModule;
-                if (sigxor is null)
-                    return new OperationDto { Ok = false, Message = "SigXor 模块尚未初始化" };
-                sigxor.StopVoiceService();
-                return new OperationDto { Ok = true, Message = "已停止语音服务" };
-            }
-
             case "sigxor.model.download":
             {
                 string kind = GetString(parameters, "kind") ?? "";
-                if (kind is not ("speech" or "ocr"))
+                if (!string.Equals(kind, "ocr", StringComparison.OrdinalIgnoreCase))
                     return new OperationDto { Ok = false, Message = "未知模型类型" };
                 _ = DownloadModelAsync(kind);
                 return new OperationDto { Ok = true, Message = "开始下载模型" };
@@ -1287,18 +1265,6 @@ internal sealed class WebShellBridge : IDisposable
                 return new OperationDto { Ok = result.Ok, Message = result.DisplayMessage };
             }
 
-            case "translator.open":
-            {
-                string? text = GetString(parameters, "text");
-                (Application.Current as App)?.ShowTranslatorWindow(new TranslatorRequest
-                {
-                    Visible = true,
-                    FillClipboard = string.IsNullOrEmpty(text),
-                    Text = string.IsNullOrEmpty(text) ? null : text,
-                });
-                return new OperationDto { Ok = true, Message = "已打开熔岩翻译" };
-            }
-
             case "window.hide":
             {
                 _ = _window.Dispatcher.BeginInvoke(new Action(_window.Hide));
@@ -1436,11 +1402,7 @@ internal sealed class WebShellBridge : IDisposable
                     Color = definition.Color,
                     Action = MigratedToolRoutes.TryGetValue(definition.Key, out string? route)
                         ? "route"
-                        : definition.Key switch
-                        {
-                            "translator" => "translator",
-                            _ => tools.ContainsKey(definition.Key) ? "tool" : "placeholder",
-                        },
+                        : tools.ContainsKey(definition.Key) ? "tool" : "placeholder",
                     Route = MigratedToolRoutes.GetValueOrDefault(definition.Key),
                 }).ToList(),
             })
@@ -1492,14 +1454,6 @@ internal sealed class WebShellBridge : IDisposable
         return new
         {
             available = true,
-            voiceInstalled = CoreServices.Components.IsInstalled(ComponentCatalog.Voice),
-            voiceRunning = sigxor.IsVoiceServiceRunning,
-            voiceProcessing = sigxor.IsVoiceServiceProcessing,
-            voiceStatus = sigxor.VoiceStatusMessage,
-            speechInstalled = SpeechModelManager.IsInstalled,
-            speechLegacy = SpeechModelManager.IsUsingLegacy,
-            speechSize = SpeechModelManager.GetSizeOnDisk(),
-            speechStatus = SpeechModelManager.StatusText,
             ocrReady = OcrModelManager.IsReady,
             ocrLegacy = OcrModelManager.IsUsingLegacy,
             ocrSize = OcrModelManager.GetSizeOnDisk(),
@@ -1928,12 +1882,6 @@ internal sealed class WebShellBridge : IDisposable
         if (definition is null)
             return new OperationDto { Ok = false, Message = "未知组件" };
 
-        if (string.Equals(definition.Id, ComponentCatalog.Voice, StringComparison.OrdinalIgnoreCase)
-            && Application.Current is App app)
-        {
-            app.SigXorModule?.StopVoiceService();
-        }
-
         if (!CoreServices.ComponentsInstaller.Remove(definition.Id, out string? error))
             return new OperationDto { Ok = false, Message = error ?? "删除组件失败" };
 
@@ -1964,26 +1912,6 @@ internal sealed class WebShellBridge : IDisposable
     {
         try
         {
-            if (string.Equals(kind, "speech", StringComparison.OrdinalIgnoreCase))
-            {
-                var progress = new Progress<ModelDownloadProgress>(item =>
-                    PostEventSafe("sigxor.model.progress", new
-                    {
-                        kind,
-                        percent = item.Percent,
-                        message = item.Message,
-                    }));
-
-                bool ok = await SpeechModelManager.DownloadAsync(progress);
-                PostEventSafe("sigxor.model.done", new
-                {
-                    kind,
-                    ok,
-                    message = ok ? "SenseVoice 模型已就绪" : "SenseVoice 模型下载失败",
-                });
-                return;
-            }
-
             var status = new Progress<string>(message =>
                 PostEventSafe("sigxor.model.progress", new { kind, percent = -1, message }));
             bool ocrOk = await OcrModelManager.EnsureReadyAsync(((IProgress<string>)status).Report);
@@ -2002,15 +1930,6 @@ internal sealed class WebShellBridge : IDisposable
 
     private static OperationDto DeleteModel(string kind)
     {
-        if (string.Equals(kind, "speech", StringComparison.OrdinalIgnoreCase))
-        {
-            if (Application.Current is App app)
-                app.SigXorModule?.StopVoiceService();
-            return SpeechModelManager.Delete(out string? error)
-                ? new OperationDto { Ok = true, Message = "SenseVoice 模型已删除" }
-                : new OperationDto { Ok = false, Message = error ?? "删除模型失败" };
-        }
-
         if (string.Equals(kind, "ocr", StringComparison.OrdinalIgnoreCase))
         {
             return OcrModelManager.Delete(out string? ocrError)
@@ -2025,9 +1944,7 @@ internal sealed class WebShellBridge : IDisposable
     {
         try
         {
-            if (string.Equals(kind, "speech", StringComparison.OrdinalIgnoreCase))
-                SpeechModelManager.OpenFolder();
-            else if (string.Equals(kind, "ocr", StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(kind, "ocr", StringComparison.OrdinalIgnoreCase))
                 OcrModelManager.OpenFolder();
             else
                 return new OperationDto { Ok = false, Message = "未知模型类型" };
@@ -2047,16 +1964,13 @@ internal sealed class WebShellBridge : IDisposable
 
         try
         {
-            bool speech = await SpeechModelManager.MigrateFromLegacyAsync(
-                ((IProgress<string>)status).Report);
             bool ocr = await OcrModelManager.MigrateFromLegacyAsync(
                 ((IProgress<string>)status).Report);
-            bool ok = speech || ocr;
             PostEventSafe("sigxor.model.done", new
             {
                 kind = "migrate",
-                ok,
-                message = ok ? "模型迁移完成" : "未找到可迁移的旧版模型",
+                ok = ocr,
+                message = ocr ? "OCR 模型迁移完成" : "未找到可迁移的旧版 OCR 模型",
             });
         }
         catch (Exception ex)

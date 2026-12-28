@@ -38,12 +38,10 @@ public sealed class SettingsService
 
     private static void Normalize(AppSettings settings)
     {
-        settings.Voice ??= new VoiceSettings();
         settings.Capture ??= new CaptureSettings();
         settings.Preview ??= new PreviewSettings();
         settings.Ui ??= new UiSettings();
 
-        settings.Voice.Shortcut = ShortcutDefinition.NormalizeVoiceShortcut(settings.Voice.Shortcut);
         settings.Capture.Modifier = ShortcutDefinition.NormalizeCaptureModifier(settings.Capture.Modifier);
         settings.Preview.OpenShortcut = ShortcutDefinition.NormalizePreviewShortcut(
             settings.Preview.OpenShortcut, ShortcutDefinition.PreviewSpace);

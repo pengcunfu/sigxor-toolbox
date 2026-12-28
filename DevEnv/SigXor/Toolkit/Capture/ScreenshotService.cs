@@ -8,7 +8,6 @@ using DevEnv.Core.SigXor.Toolkit;
 using CoreServices = DevEnv.Core.Services.CoreServices;
 using DevEnv.Host.SigXor.Services;
 using DevEnv.Host.SigXor.Toolkit.Ocr;
-using DevEnv.Host.SigXor.Toolkit.Voice;
 
 namespace DevEnv.Host.SigXor.Toolkit.Capture;
 
@@ -107,22 +106,11 @@ public sealed class ScreenshotService : IDisposable
         };
     }
 
-    private bool IsAltForScreenshot()
-    {
-        string voice = ShortcutDefinition.NormalizeVoiceShortcut(_settings.Current.Voice.Shortcut);
-        return voice == ShortcutDefinition.LeftAlt ? IsDown(VkRMenu) : IsDown(VkLMenu);
-    }
+    private static bool IsAltForScreenshot() =>
+        IsDown(VkMenu) || IsDown(VkLMenu) || IsDown(VkRMenu);
 
-    private bool IsCtrlForScreenshot()
-    {
-        string voice = ShortcutDefinition.NormalizeVoiceShortcut(_settings.Current.Voice.Shortcut);
-        return voice switch
-        {
-            ShortcutDefinition.LeftCtrl => IsDown(VkRControl),
-            ShortcutDefinition.RightCtrl => IsDown(VkLControl),
-            _ => IsDown(VkControl) || IsDown(VkLControl) || IsDown(VkRControl),
-        };
-    }
+    private static bool IsCtrlForScreenshot() =>
+        IsDown(VkControl) || IsDown(VkLControl) || IsDown(VkRControl);
 
     public async void StartCapture()
     {

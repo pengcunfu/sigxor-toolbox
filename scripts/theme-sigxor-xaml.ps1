@@ -14,7 +14,7 @@
 #   #2563EB / #3B82F6 ... -> AccentBrush
 #
 # 例外（功能性颜色，必须保持不透明与高对比，不随主题变化）：
-#   截图 / 取色 / 选区 / 语音浮窗里盖在内容之上的黑白配色
+#   截图 / 取色 / 选区浮窗里盖在内容之上的黑白配色
 #
 # 用法：.\scripts\theme-sigxor-xaml.ps1 [-DryRun]
 #
@@ -26,13 +26,12 @@ $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path $PSScriptRoot -Parent
 $xamlDir = Join-Path $repoRoot 'DevEnv\SigXor'
 
-# 这些文件里的颜色是功能性配色（覆盖在截图 / 语音内容之上），不主题化
+# 这些文件里的颜色是功能性配色（覆盖在截图内容之上），不主题化
 $functionalFiles = @(
     'Toolkit\Capture\RegionSelectorWindow.xaml',
     'Toolkit\Capture\ScreenshotPreviewWindow.xaml',
     'Toolkit\Capture\ScreenshotToolbarWindow.xaml',
-    'Toolkit\Ocr\OcrResultWindow.xaml',
-    'Toolkit\Voice\VoiceOverlayWindow.xaml'
+    'Toolkit\Ocr\OcrResultWindow.xaml'
 )
 
 # 颜色 -> 主题资源 的映射表。按「色相 + 明度」判定，越靠前的规则优先匹配。

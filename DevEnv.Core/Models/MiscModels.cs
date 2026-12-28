@@ -9,9 +9,6 @@ public sealed class AppConfig
     public string Language { get; set; } = "zh-CN";
     public bool DarkMode { get; set; }
     public string ShowWindowHotkey { get; set; } = "Ctrl+Alt+D";
-
-    /// <summary>全局唤起熔岩翻译。</summary>
-    public string TranslatorHotkey { get; set; } = "Alt+Space";
 }
 
 /// <summary>
@@ -104,14 +101,6 @@ public sealed class UpdateStatusView
     public bool ReadyToApply { get; init; }
     public int DownloadProgress { get; init; }
     public string? Error { get; init; }
-}
-
-/// <summary>翻译站点。</summary>
-public sealed class TranslateSiteInfo
-{
-    public required string Id { get; init; }
-    public required string Name { get; init; }
-    public required string HomeUrl { get; init; }
 }
 
 /// <summary>图片转换结果一行。</summary>

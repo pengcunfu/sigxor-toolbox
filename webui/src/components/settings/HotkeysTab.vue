@@ -10,14 +10,6 @@ const sigxor = useSigXorSettingsStore()
 const config = computed(() => settings.config)
 const sx = computed(() => sigxor.settings)
 
-const voiceOptions = [
-  { value: 'right-alt', label: '右 Alt（默认）' },
-  { value: 'left-alt', label: '左 Alt' },
-  { value: 'right-ctrl', label: '右 Ctrl' },
-  { value: 'left-ctrl', label: '左 Ctrl' },
-  { value: 'caps-lock', label: 'Caps Lock' },
-]
-
 const captureOptions = [
   { value: 'alt', label: 'Alt + `' },
   { value: 'ctrl', label: 'Ctrl + `' },
@@ -42,11 +34,9 @@ function previewLabel(key: string) {
 
 const captureHint = computed(() => {
   if (!sx.value) return ''
-  const voice = voiceOptions.find((item) => item.value === sx.value!.voice.shortcut)?.label ?? '右 Alt'
   if (sx.value.capture.allowBareBacktick) return '当前截屏快捷键：`（无修饰）'
   const modifier = captureOptions.find((item) => item.value === sx.value!.capture.modifier)?.label ?? 'Alt + `'
-  if (modifier.startsWith('Alt')) return `当前截屏快捷键：${voice.includes('左') ? '右 Alt' : '左 Alt'} + \``
-  return `当前截屏快捷键：${modifier}（语音占用同侧修饰键时会自动换另一侧）`
+  return `当前截屏快捷键：${modifier}`
 })
 </script>
 
@@ -62,7 +52,6 @@ const captureHint = computed(() => {
       />
       <div class="hotkey-list">
         <HotkeyInput v-model="config.showWindowHotkey" label="显示主窗口" />
-        <HotkeyInput v-model="config.translatorHotkey" label="熔岩翻译" />
       </div>
     </el-card>
 

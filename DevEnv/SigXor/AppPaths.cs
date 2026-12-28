@@ -23,10 +23,8 @@ public static class AppPaths
     /// <summary>临时预览缓存（如 PPT 导出的幻灯片 PNG）。</summary>
     public static string PreviewCacheDirectory { get; } = Path.Combine(DataDirectory, "PreviewCache");
     public static string ModelsDirectory { get; } = Path.Combine(DataDirectory, "Models");
-    public static string SpeechModelsDirectory { get; } = Path.Combine(ModelsDirectory, "Speech");
     public static string OcrModelsDirectory { get; } = Path.Combine(ModelsDirectory, "Ocr");
     public static string ScreenshotsDirectory { get; } = Path.Combine(DataDirectory, "Screenshots");
-    public static string AudioDirectory { get; } = Path.Combine(DataDirectory, "Audio");
 
     /// <summary>旧版 SigXor 数据目录。产品更名为 SigXor 后它与 <see cref="DataDirectory"/> 同目录，
     /// 用于只读复用旧版布局里的 config.json 与 models（models 目录为小写，Windows 下与 Models 同目录）。</summary>
@@ -48,10 +46,8 @@ public static class AppPaths
             Directory.CreateDirectory(LogDirectory);
             Directory.CreateDirectory(PreviewCacheDirectory);
             Directory.CreateDirectory(ModelsDirectory);
-            Directory.CreateDirectory(SpeechModelsDirectory);
             Directory.CreateDirectory(OcrModelsDirectory);
             Directory.CreateDirectory(ScreenshotsDirectory);
-            Directory.CreateDirectory(AudioDirectory);
         }
     }
 

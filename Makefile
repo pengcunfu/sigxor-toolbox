@@ -122,7 +122,7 @@ build: STOP_CONFIG := $(CONFIG)
 build: webui stop-app
 	@dotnet build DevEnv.sln -c $(CONFIG) --nologo
 
-# WPF host (Vue shell with one WebView2; translator keeps a second WebView2).
+# WPF host (Vue shell with one WebView2).
 # The SPA is served by the Vite dev server (`npm run dev` in webui/, HMR), not
 # by a per-launch webui build: scripts/run-dev.ps1 starts (or reuses) the dev
 # server, points the host at it with DEVENV_WEBUI_URL and runs `dotnet run`

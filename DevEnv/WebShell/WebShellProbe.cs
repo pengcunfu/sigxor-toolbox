@@ -91,10 +91,6 @@ public static class WebShellProbe
                 "((document.querySelector('[data-testid=menu-home]') || {}).textContent || '').trim()"));
             Check("主页菜单存在", homeMenuText == "主页", homeMenuText);
 
-            string voiceMenuText = Unwrap(await window.ExecuteScriptAsync(
-                "((document.querySelector('[data-testid=menu-voice-input]') || {}).textContent || '').trim()"));
-            Check("语音输入菜单存在", voiceMenuText == "语音输入", voiceMenuText);
-
             await window.ExecuteScriptAsync("window.__devenvSetRoute && window.__devenvSetRoute('/');");
             await Task.Delay(1200);
             string monitorPageJson = Unwrap(await window.ExecuteScriptAsync(
@@ -286,12 +282,12 @@ public static class WebShellProbe
                 "JSON.stringify(window.__probeSigxor || null)"));
             using (JsonDocument sigxor = JsonDocument.Parse(sigxorJson))
             {
-                bool hasVoice = sigxor.RootElement.ValueKind == JsonValueKind.Object
-                                && sigxor.RootElement.TryGetProperty("voice", out _)
-                                && sigxor.RootElement.TryGetProperty("preview", out _);
-                Check("SigXor 设置可读取", hasVoice);
+                bool hasSettings = sigxor.RootElement.ValueKind == JsonValueKind.Object
+                                   && sigxor.RootElement.TryGetProperty("capture", out _)
+                                   && sigxor.RootElement.TryGetProperty("preview", out _);
+                Check("SigXor 设置可读取", hasSettings);
 
-                if (expectSigXor && hasVoice)
+                if (expectSigXor && hasSettings)
                 {
                     bool hasTextSize = sigxor.RootElement.TryGetProperty("textFontSize", out JsonElement textSize)
                                        && textSize.ValueKind == JsonValueKind.Number
@@ -441,8 +437,7 @@ public static class WebShellProbe
                     "window.__probeHotkeySave = null; " +
                     "window.__devenvInvoke('settings.get')" +
                     ".then(c => window.__devenvInvoke('settings.saveHotkeys', {" +
-                    "showWindowHotkey: c.showWindowHotkey, " +
-                    "translatorHotkey: c.translatorHotkey }))" +
+                    "showWindowHotkey: c.showWindowHotkey }))" +
                     ".then(r => window.__probeHotkeySave = r)" +
                     ".catch(e => window.__probeHotkeySave = { ok: false, message: String(e) });");
                 await Task.Delay(500);
@@ -532,7 +527,6 @@ public static class WebShellProbe
                     ("/tools/net-repair", "tool-net-repair"),
                     ("/tools/arp-guard", "tool-arp-guard"),
                     ("/tools/wifi-password", "wifi-password-page"),
-                    ("/tools/voice-input", "tool-voice-input"),
                 ];
                 foreach ((string route, string testId) in toolPages)
                 {
@@ -549,19 +543,6 @@ public static class WebShellProbe
                     }
                     Check($"工具页 {testId}", visible);
                 }
-
-                await window.ExecuteScriptAsync(
-                    "window.__devenvSetRoute && window.__devenvSetRoute('/tools/voice-input');");
-                bool voiceSaveVisible = false;
-                for (var attempt = 0; attempt < 8; attempt++)
-                {
-                    await Task.Delay(250);
-                    voiceSaveVisible = bool.Parse(Unwrap(await window.ExecuteScriptAsync(
-                        "document.querySelector('[data-testid=voice-save]') !== null")));
-                    if (voiceSaveVisible)
-                        break;
-                }
-                Check("语音输入工具页设置表单", voiceSaveVisible);
 
                 const string toolsScriptTemplate = """
                     window.__probeTools = null;
@@ -1056,9 +1037,6 @@ public static class WebShellProbe
             {
                 try { File.Delete(probeFile); } catch { /* ignore */ }
             }
-
-            // 熔岩翻译与主 SPA 共用同一个 WebView2，自检只验证站点目录与 bridge 入口存在。
-            Check("翻译站点目录", DevEnv.Core.Services.CoreServices.Translator.GetSites().Count >= 5);
 
             await window.ExecuteScriptAsync("window.__devenvSetRoute && window.__devenvSetRoute('/');");
 

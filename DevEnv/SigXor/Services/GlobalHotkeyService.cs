@@ -55,11 +55,11 @@ public sealed class GlobalHotkeyService : IDisposable
     /// 重新挂载钩子（必须在有消息泵的 UI 线程调用）。
     /// Windows 在低级钩子回调超过 LowLevelHooksTimeout 时会静默卸载 WH_KEYBOARD_LL，
     /// 且没有 API 能查询钩子是否还在；UI 线程被 WebView2 初始化、大图片预览等阻塞时
-    /// 就会触发，表现为空格预览 / 截图 / 语音偶发全部失灵。宿主用定时器周期性调用这里。
+    /// 就会触发，表现为空格预览 / 截图偶发全部失灵。宿主用定时器周期性调用这里。
     /// </summary>
     public bool Reinstall()
     {
-        // 刚有按键（按住语音键、连续打字）时跳过这一轮，避免在按下与抬起之间换钩子。
+        // 刚有按键（连续打字）时跳过这一轮，避免在按下与抬起之间换钩子。
         // 钩子已经被系统卸载时收不到事件，_lastEventTick 不会更新，不受影响。
         if (Environment.TickCount64 - Volatile.Read(ref _lastEventTick) < 1000)
             return IsInstalled;
@@ -84,7 +84,7 @@ public sealed class GlobalHotkeyService : IDisposable
                 bool isUp = wParam == (IntPtr)WM_KEYUP || wParam == (IntPtr)WM_SYSKEYUP;
 
                 // 有些输入栈把左右 Alt / Ctrl / Shift 报成通用 VK_MENU 等；这里统一修正成
-                // 左右专用码，否则「右 Alt 语音键」永远匹配不上。
+                // 左右专用码，方便按左右修饰键区分的处理器。
                 int vkCode = ShortcutDefinition.NormalizeModifierKey(
                     (int)data.vkCode, (data.flags & LLKHF_EXTENDED) != 0);
 

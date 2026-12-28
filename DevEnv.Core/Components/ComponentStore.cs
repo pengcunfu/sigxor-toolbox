@@ -120,7 +120,7 @@ public sealed class ComponentStore
     /// <summary>
     /// 组件的关键文件是否齐全。托管 DLL 在输出目录根部；onnxruntime 之类的原生依赖由
     /// NuGet 放进 <c>runtimes\&lt;rid&gt;\native</c>（框架依赖构建，如 <c>make run</c> 的 Debug 输出），
-    /// 也要认，否则开发构建会误判为「组件未安装」，语音 / OCR 直接拒绝启动。
+    /// 也要认，否则开发构建会误判为「组件未安装」，OCR 直接拒绝启动。
     /// </summary>
     private static bool HasKeyFiles(string directory, ComponentDefinition definition)
     {

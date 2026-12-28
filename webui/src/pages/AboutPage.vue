@@ -170,7 +170,7 @@ onBeforeUnmount(stopPolling)
       <p class="version">v{{ app.version }}</p>
       <p class="description">
         把开发环境、熔岩环境、常用 Windows 系统工具与实用小工具收进同一个窗口，
-        并提供文件快速预览、截图 OCR、取色、语音输入与网页翻译。
+        并提供文件快速预览、截图 OCR 与取色。
       </p>
       <el-descriptions :column="2" border>
         <el-descriptions-item label="运行时">{{ app.info?.runtime ?? '未知' }}</el-descriptions-item>

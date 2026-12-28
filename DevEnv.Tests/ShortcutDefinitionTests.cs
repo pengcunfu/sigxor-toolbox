@@ -2,7 +2,7 @@ using DevEnv.Core.SigXor.Toolkit;
 
 namespace DevEnv.Tests;
 
-/// <summary>语音键与低级键盘钩子的虚拟键码归一化。</summary>
+/// <summary>低级键盘钩子的虚拟键码归一化。</summary>
 public sealed class ShortcutDefinitionTests
 {
     [Theory]
@@ -19,18 +19,5 @@ public sealed class ShortcutDefinitionTests
         int virtualKey, bool extended, int expected)
     {
         Assert.Equal(expected, ShortcutDefinition.NormalizeModifierKey(virtualKey, extended));
-    }
-
-    [Theory]
-    [InlineData("right-alt", 0xA5)]
-    [InlineData(null, 0xA5)]
-    [InlineData("", 0xA5)]
-    [InlineData("left-alt", 0xA4)]
-    [InlineData("right-ctrl", 0xA3)]
-    [InlineData("left-ctrl", 0xA2)]
-    [InlineData("caps-lock", 0x14)]
-    public void ToVoiceVirtualKeyMatchesSetting(string? shortcut, int expected)
-    {
-        Assert.Equal(expected, ShortcutDefinition.ToVoiceVirtualKey(shortcut));
     }
 }

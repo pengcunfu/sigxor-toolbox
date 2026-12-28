@@ -4,14 +4,13 @@ using DevEnv.Core.Input;
 namespace DevEnv.Host.Infrastructure;
 
 /// <summary>
-/// 全局热键：显示窗口 / 熔岩翻译。组合键来自 data.json，可在「设置 → 快捷键」修改。
+/// 全局热键：显示窗口。组合键来自 data.json，可在「设置 → 快捷键」修改。
 /// 纯 P/Invoke，与 UI 框架无关；WPF 下由 <c>HwndSource.AddHook</c> 接管 <c>WM_HOTKEY</c>。
 /// </summary>
 internal sealed class GlobalHotkeys : IDisposable
 {
     private const int WmHotkey = 0x0312;
     private const int IdShowWindow = 0xD0B0;
-    private const int IdTranslator = 0x4C43;
 
     [DllImport("user32.dll", SetLastError = true)]
     private static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
@@ -21,19 +20,15 @@ internal sealed class GlobalHotkeys : IDisposable
 
     private IntPtr _hwnd;
     private string _showHotkey = "";
-    private string _translatorHotkey = "";
     private bool _showOk;
     private bool _suspended;
 
     public event Action? ShowWindowPressed;
-    public event Action? TranslatorPressed;
 
     public GlobalHotkeys(IntPtr hwnd) => _hwnd = hwnd;
 
     public string ShowHotkey => _showHotkey;
-    public string TranslatorHotkey => _translatorHotkey;
     public bool ShowWindowRegistered => _showOk;
-    public bool TranslatorRegistered { get; private set; }
 
     /// <summary>窗口句柄重建后调用，把热键绑到新 hwnd。</summary>
     public void Rebind(IntPtr hwnd)
@@ -64,26 +59,6 @@ internal sealed class GlobalHotkeys : IDisposable
         return _showOk;
     }
 
-    /// <summary>全局唤起熔岩翻译。注册失败说明组合键已被其它程序占用或格式非法。</summary>
-    public bool ApplyTranslatorHotkey(string? hotkey)
-    {
-        Unregister(IdTranslator);
-        _translatorHotkey = "";
-        TranslatorRegistered = false;
-        if (_hwnd == IntPtr.Zero || _suspended || string.IsNullOrWhiteSpace(hotkey))
-            return false;
-        if (!HotkeyParser.TryParse(hotkey, out HotkeyGesture gesture)
-            || !HotkeyValidator.Validate(gesture).IsValid)
-        {
-            return false;
-        }
-
-        TranslatorRegistered = RegisterHotKey(_hwnd, IdTranslator, (uint)gesture.Modifiers, (uint)gesture.VirtualKey);
-        if (TranslatorRegistered)
-            _translatorHotkey = HotkeyParser.FormatCanonical(gesture);
-        return TranslatorRegistered;
-    }
-
     /// <summary>录制快捷键期间注销全部热键，避免旧组合键抢先触发。</summary>
     public void Suspend()
     {
@@ -105,11 +80,6 @@ internal sealed class GlobalHotkeys : IDisposable
             ShowWindowPressed?.Invoke();
             return true;
         }
-        if (id == IdTranslator)
-        {
-            TranslatorPressed?.Invoke();
-            return true;
-        }
         return false;
     }
 
@@ -118,9 +88,7 @@ internal sealed class GlobalHotkeys : IDisposable
     private void UnregisterAll()
     {
         Unregister(IdShowWindow);
-        Unregister(IdTranslator);
         _showOk = false;
-        TranslatorRegistered = false;
     }
 
     private void Unregister(int id)

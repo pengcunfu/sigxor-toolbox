@@ -21,7 +21,6 @@ public sealed class SettingsService
             Language = json.Value<string>("Language") ?? "zh-CN",
             DarkMode = json.Value<bool?>("DarkMode") == true,
             ShowWindowHotkey = json.Value<string>("ShowWindowHotkey") ?? "Ctrl+Alt+D",
-            TranslatorHotkey = json.Value<string>("TranslatorHotkey") ?? "Alt+Space",
         };
     }
 
@@ -50,25 +49,20 @@ public sealed class SettingsService
     }
 
     /// <summary>保存全局快捷键，并通知宿主重新注册热键。</summary>
-    public OperationResult SaveHotkeys(
-        string showWindowHotkey,
-        string translatorHotkey)
+    public OperationResult SaveHotkeys(string showWindowHotkey)
     {
         var errors = HotkeyValidator.ValidateBindings(
         [
             ("显示主窗口", showWindowHotkey),
-            ("熔岩翻译", translatorHotkey),
         ]);
         if (errors.Count > 0)
             return OperationResult.Fail(errors[0].Message);
 
         HotkeyParser.TryParse(showWindowHotkey, out HotkeyGesture show);
-        HotkeyParser.TryParse(translatorHotkey, out HotkeyGesture translator);
 
         var patch = new Newtonsoft.Json.Linq.JObject
         {
             ["ShowWindowHotkey"] = HotkeyParser.FormatCanonical(show),
-            ["TranslatorHotkey"] = HotkeyParser.FormatCanonical(translator),
         };
 
         _store.SaveConfig(patch);

@@ -4,12 +4,6 @@ namespace DevEnv.Core.SigXor.Toolkit;
 
 public static class ShortcutDefinition
 {
-    public const string RightAlt = "right-alt";
-    public const string LeftAlt = "left-alt";
-    public const string RightCtrl = "right-ctrl";
-    public const string LeftCtrl = "left-ctrl";
-    public const string CapsLock = "caps-lock";
-
     public const string CaptureAlt = "alt";
     public const string CaptureCtrl = "ctrl";
     public const string CaptureCtrlShift = "ctrl+shift";
@@ -26,16 +20,10 @@ public static class ShortcutDefinition
         "PageUp", "PageDown", "Left", "Up", "Right", "Down",
     ];
 
-    public const int VkLeftAlt = 0xA4;
-    public const int VkRightAlt = 0xA5;
-    public const int VkLeftCtrl = 0xA2;
-    public const int VkRightCtrl = 0xA3;
-    public const int VkCapsLock = 0x14;
-
     /// <summary>
     /// 把低级键盘钩子可能上报的通用修饰键码（VK_SHIFT / VK_CONTROL / VK_MENU）修正为
-    /// 左右专用码。部分输入栈（远程桌面、键盘驱动、输入法）只给通用码，语音键按
-    /// 右 Alt 匹配会因此永远不命中；扩展键标志 <c>LLKHF_EXTENDED</c> 可以区分右侧。
+    /// 左右专用码。部分输入栈（远程桌面、键盘驱动、输入法）只给通用码，扩展键标志
+    /// <c>LLKHF_EXTENDED</c> 可以区分右侧。
     /// </summary>
     public static int NormalizeModifierKey(int virtualKey, bool extended) => virtualKey switch
     {
@@ -44,36 +32,6 @@ public static class ShortcutDefinition
         0x12 => extended ? 0xA5 : 0xA4,
         _ => virtualKey,
     };
-
-    public static string NormalizeVoiceShortcut(string? value) =>
-        value?.Trim().ToLowerInvariant() switch
-        {
-            "left-alt" or "lalt" or "leftalt" => LeftAlt,
-            "right-ctrl" or "rctrl" or "rightctrl" => RightCtrl,
-            "left-ctrl" or "lctrl" or "leftctrl" => LeftCtrl,
-            "caps-lock" or "capslock" or "caps" => CapsLock,
-            _ => RightAlt,
-        };
-
-    public static string FormatVoiceShortcut(string? value) =>
-        NormalizeVoiceShortcut(value) switch
-        {
-            LeftAlt => "左 Alt",
-            RightCtrl => "右 Ctrl",
-            LeftCtrl => "左 Ctrl",
-            CapsLock => "Caps Lock",
-            _ => "右 Alt",
-        };
-
-    public static int ToVoiceVirtualKey(string? value) =>
-        NormalizeVoiceShortcut(value) switch
-        {
-            LeftAlt => VkLeftAlt,
-            RightCtrl => VkRightCtrl,
-            LeftCtrl => VkLeftCtrl,
-            CapsLock => VkCapsLock,
-            _ => VkRightAlt,
-        };
 
     public static string NormalizeCaptureModifier(string? value) =>
         value?.Trim().ToLowerInvariant() switch
@@ -86,28 +44,16 @@ public static class ShortcutDefinition
 
     public static string FormatCaptureModifier(
         string? modifier,
-        string? voiceShortcut = null,
         bool allowBareBacktick = false)
     {
         if (allowBareBacktick) return "`";
 
-        string voice = NormalizeVoiceShortcut(voiceShortcut);
         return NormalizeCaptureModifier(modifier) switch
         {
-            CaptureCtrl => voice switch
-            {
-                LeftCtrl => "右 Ctrl + `",
-                RightCtrl => "左 Ctrl + `",
-                _ => "Ctrl + `",
-            },
-            CaptureCtrlShift => voice switch
-            {
-                LeftCtrl => "右 Ctrl + Shift + `",
-                RightCtrl => "左 Ctrl + Shift + `",
-                _ => "Ctrl + Shift + `",
-            },
+            CaptureCtrl => "Ctrl + `",
+            CaptureCtrlShift => "Ctrl + Shift + `",
             CaptureWin => "Win + `",
-            _ => voice == LeftAlt ? "右 Alt + `" : "左 Alt + `",
+            _ => "Alt + `",
         };
     }
 

@@ -24,7 +24,6 @@ const NetworkToolPage = () => import('@/tools/NetworkToolPage.vue')
 const NetworkRepairToolPage = () => import('@/tools/NetworkRepairToolPage.vue')
 const ArpGuardToolPage = () => import('@/tools/ArpGuardToolPage.vue')
 const WifiPasswordToolPage = () => import('@/tools/WifiPasswordToolPage.vue')
-const VoiceInputToolPage = () => import('@/tools/VoiceInputToolPage.vue')
 
 const router = createRouter({
   history: createWebHashHistory(),
@@ -54,7 +53,6 @@ const router = createRouter({
     { path: '/tools/net-repair', component: NetworkRepairToolPage, meta: { title: '断网修复' } },
     { path: '/tools/arp-guard', component: ArpGuardToolPage, meta: { title: 'ARP 防护' } },
     { path: '/tools/wifi-password', component: WifiPasswordToolPage, meta: { title: 'WiFi 密码查看器' } },
-    { path: '/tools/voice-input', component: VoiceInputToolPage, meta: { title: '语音输入' } },
     { path: '/tools/:id', name: 'tool', component: ToolPlaceholderPage, props: true, meta: { title: '工具' } },
     { path: '/:pathMatch(.*)*', redirect: '/' },
   ],

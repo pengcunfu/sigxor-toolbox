@@ -133,7 +133,6 @@ public static class SigXorSmokeProbe
         Probe("Toolkit.Capture.ScreenshotPreviewWindow", () => new Toolkit.Capture.ScreenshotPreviewWindow());
         Probe("Toolkit.Capture.ScreenshotToolbarWindow", () => new Toolkit.Capture.ScreenshotToolbarWindow(screens));
         Probe("Toolkit.Ocr.OcrResultWindow", () => new Toolkit.Ocr.OcrResultWindow(screens));
-        Probe("Toolkit.Voice.VoiceOverlayWindow", () => new Toolkit.Voice.VoiceOverlayWindow(screens));
 
         string text = report.ToString();
         ProbeOutput.Line(text);

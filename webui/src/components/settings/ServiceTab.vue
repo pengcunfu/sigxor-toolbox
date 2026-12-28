@@ -118,7 +118,7 @@ async function openComponentFolder(component: ComponentStatus) {
   }
 }
 
-async function downloadModel(kind: 'speech' | 'ocr') {
+async function downloadModel(kind: 'ocr') {
   const key = `model:${kind}`
   if (busy[key]) return
   busy[key] = true
@@ -134,8 +134,8 @@ async function downloadModel(kind: 'speech' | 'ocr') {
   }
 }
 
-async function deleteModel(kind: 'speech' | 'ocr') {
-  const label = kind === 'speech' ? 'SenseVoice 模型' : 'OCR 模型'
+async function deleteModel(kind: 'ocr') {
+  const label = 'OCR 模型'
   if (!await confirm(`删除已下载的 ${label}？下次使用需要重新下载。`))
     return
   const key = `model:${kind}`
@@ -151,7 +151,7 @@ async function deleteModel(kind: 'speech' | 'ocr') {
   }
 }
 
-async function openModelFolder(kind: 'speech' | 'ocr') {
+async function openModelFolder(kind: 'ocr') {
   try {
     const result = await rpc.invoke('sigxor.model.openFolder', { kind })
     if (!result.ok) ElMessage.warning(result.message)
@@ -192,55 +192,12 @@ async function migrateModels() {
       :closable="false"
       show-icon
       title="SigXor 模块未初始化（自检模式）"
-      description="正常启动（--webui）时会加载语音、OCR 与预览服务。"
+      description="正常启动（--webui）时会加载 OCR 与预览服务。"
     />
 
     <template v-else>
-      <el-alert
-        type="info"
-        :closable="false"
-        show-icon
-        title="语音输入的服务启停、语音键与识别设置已移到顶部菜单「语音输入」。"
-      />
-
       <el-card shadow="never" class="settings-card">
         <template #header><span>模型</span></template>
-
-        <div class="model-row">
-          <div class="service-copy">
-            <div class="service-title">SenseVoice 语音模型</div>
-            <div class="field-hint">
-              {{ status.speechStatus }} · {{ formatBytes(status.speechSize) }}
-              <span v-if="status.speechLegacy">（复用旧版目录）</span>
-            </div>
-            <el-progress
-              v-if="messageFor('model:speech')"
-              :percentage="percentFor('model:speech')"
-              :stroke-width="6"
-              class="progress"
-            />
-            <div v-if="messageFor('model:speech')" class="field-hint">{{ messageFor('model:speech') }}</div>
-          </div>
-          <div class="actions">
-            <el-button
-              type="primary"
-              :loading="busy['model:speech']"
-              :disabled="status.speechInstalled || busy['model:speech']"
-              @click="downloadModel('speech')"
-            >
-              下载
-            </el-button>
-            <el-button
-              :disabled="!status.speechInstalled || status.speechLegacy || busy['model:speech']"
-              @click="deleteModel('speech')"
-            >
-              删除
-            </el-button>
-            <el-button @click="openModelFolder('speech')">打开目录</el-button>
-          </div>
-        </div>
-
-        <el-divider />
 
         <div class="model-row">
           <div class="service-copy">
@@ -282,7 +239,7 @@ async function migrateModels() {
           <div class="service-copy">
             <div class="service-title">旧版模型迁移</div>
             <div class="field-hint">
-              从旧版 SigXor 数据目录迁移语音与 OCR 模型；已迁移或没有旧目录时不会重复执行。
+              从旧版 SigXor 数据目录迁移 OCR 模型；已迁移或没有旧目录时不会重复执行。
             </div>
             <el-progress
               v-if="messageFor('model:migrate')"
@@ -295,7 +252,7 @@ async function migrateModels() {
           <div class="actions">
             <el-button
               :loading="busy.migrate"
-              :disabled="busy.migrate || (!status.speechLegacy && !status.ocrLegacy)"
+              :disabled="busy.migrate || !status.ocrLegacy"
               @click="migrateModels"
             >
               迁移旧版模型

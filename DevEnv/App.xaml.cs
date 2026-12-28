@@ -35,10 +35,9 @@ public partial class App : System.Windows.Application
     private GlobalHotkeys? _hotkeys;
     private HwndSourceHook? _hotkeyHook;
     private SigXorHost? _sigXor;
-    private TranslatorWindow? _translatorWindow;
     private bool _exiting;
 
-    /// <summary>WebUI bridge 读取 SigXor 设置 / 语音服务状态用的模块入口。</summary>
+    /// <summary>WebUI bridge 读取 SigXor 设置 / 服务状态用的模块入口。</summary>
     internal SigXorHost? SigXorModule => _sigXor;
 
     protected override void OnStartup(StartupEventArgs e)
@@ -237,8 +236,8 @@ public partial class App : System.Windows.Application
         // 启动时不显示任何窗口，只驻留托盘。主窗口 = 启动器（预热后挂到
         // Application.MainWindow）；热键挂在专用隐藏 HWND 上，功能页一律走工具窗。
         // 开发模式不参与单实例，也不监听正式实例的唤醒事件与文件转发管道；
-        // 没有正式实例在运行时照常注册全局热键，否则 make run 调试时语音键 / 截图键 /
-        // 快捷键全部无反应。与正式版并存时跳过注册。
+        // 没有正式实例在运行时照常注册全局热键，否则 make run 调试时截图键 /
+        // 空格预览 / 快捷键全部无反应。与正式版并存时跳过注册。
         if (!DevMode.IsEnabled)
         {
             SingleInstance.StartActivateListener(Dispatcher, ShowMainWindow);
@@ -255,10 +254,9 @@ public partial class App : System.Windows.Application
         // 托盘事件在 WinForms 消息循环里触发，统一经 Dispatcher 回 UI 线程
         // 单击托盘 / 「显示主窗口」= 打开启动器（主窗口）
         _tray.MainWindowRequested += () => Dispatcher.InvokeAsync(ShowMainWindow);
-        _tray.TranslatorRequested += () => Dispatcher.InvokeAsync(() => ShowTranslatorWindow(new TranslatorRequest { Visible = true }));
         _tray.ExitRequested += ExitApp;
 
-        // SigXor 模块：文件快速预览 / 语音输入 / 区域截图 OCR 取色
+        // SigXor 模块：文件快速预览 / 区域截图 OCR 取色
         _sigXor = new SigXorHost(Dispatcher);
         _sigXor.NotificationRequested += (title, message) =>
             Dispatcher.BeginInvoke(new Action(() => _tray?.ShowBalloon(message, Forms.ToolTipIcon.Info)));
@@ -388,7 +386,6 @@ public partial class App : System.Windows.Application
         string tab = section switch
         {
             SettingsSection.Hotkeys => "hotkeys",
-            SettingsSection.Voice => "voice",
             SettingsSection.Service => "service",
             _ => "general",
         };
@@ -475,7 +472,7 @@ public partial class App : System.Windows.Application
         Environment.Exit(exitCode);
     }
 
-    /// <summary>Vue 壳完整自检：初始化 SigXor 后验证真实设置、服务状态与第二个 WebView2。</summary>
+    /// <summary>Vue 壳完整自检：初始化 SigXor 后验证真实设置、服务状态与 WebView2。</summary>
     private async void RunWebShellFullProbeAsync(string reportPath)
     {
         int exitCode = 1;
@@ -487,8 +484,6 @@ public partial class App : System.Windows.Application
             WebShellHost.Enable();
             WireHostCallbacks();
 
-            // 自检不加载语音模型，避免几十秒的模型初始化
-            Environment.SetEnvironmentVariable("DEVENV_DISABLE_VOICE_AUTOSTART", "1");
             // 允许 SendInput 注入按键，完整自检用它验证快捷键录制
             Environment.SetEnvironmentVariable("DEVENV_ALLOW_INJECTED_HOTKEYS", "1");
             sigXor = new SigXorHost(Dispatcher);
@@ -609,14 +604,6 @@ public partial class App : System.Windows.Application
             try { _hotkeySource?.Dispose(); } catch { /* 已在退出路径 */ }
             _hotkeySource = null;
 
-            try
-            {
-                _translatorWindow?.PrepareForExit();
-                _translatorWindow?.Close();
-            }
-            catch { /* 已在退出路径 */ }
-            _translatorWindow = null;
-
             WebShellHost.Close();
             try { _sigXor?.Dispose(); } catch { /* 已在退出路径 */ }        }
         catch (Exception ex)
@@ -661,8 +648,6 @@ public partial class App : System.Windows.Application
         {
             _hotkeys = new GlobalHotkeys(hwnd);
             _hotkeys.ShowWindowPressed += ShowMainWindow;
-            _hotkeys.TranslatorPressed += () =>
-                ShowTranslatorWindow(new TranslatorRequest { Visible = true, FillClipboard = true });
         }
         else
         {
@@ -686,14 +671,11 @@ public partial class App : System.Windows.Application
     private void ApplyGlobalHotkeys(bool notify = true)
     {
         string show = "Ctrl+Alt+D";
-        string translator = "Alt+Space";
         try
         {
             var cfg = CoreServices.Settings.GetConfig();
             if (!string.IsNullOrWhiteSpace(cfg.ShowWindowHotkey))
                 show = cfg.ShowWindowHotkey;
-            if (!string.IsNullOrWhiteSpace(cfg.TranslatorHotkey))
-                translator = cfg.TranslatorHotkey;
         }
         catch
         {
@@ -704,8 +686,6 @@ public partial class App : System.Windows.Application
         {
             if (!_hotkeys.ApplyShowWindowHotkey(show) && notify)
                 ShowHotkeyFailure(show, "显示主窗口");
-            if (!_hotkeys.ApplyTranslatorHotkey(translator) && notify)
-                ShowHotkeyFailure(translator, "熔岩翻译");
         }
     }
 
@@ -735,42 +715,6 @@ public partial class App : System.Windows.Application
             Apply();
         else
             Dispatcher.BeginInvoke(new Action(Apply));
-    }
-
-    /// <summary>唤起 / 隐藏熔岩翻译独立窗（WPF 外壳 + 独立 WebView2）。</summary>
-    internal void ShowTranslatorWindow(TranslatorRequest request)
-    {
-        Dispatcher.BeginInvoke(new Action(() =>
-        {
-            _translatorWindow ??= CreateTranslatorWindow();
-            if (!request.Visible)
-            {
-                _translatorWindow.HideAndRelease();
-                return;
-            }
-
-            _translatorWindow.ShowAndActivate();
-            _translatorWindow.Apply(request);
-        }));
-    }
-
-    private TranslatorWindow CreateTranslatorWindow()
-    {
-        var window = new TranslatorWindow();
-        // 环境创建是异步的，共享 Environment 让浏览器进程复用；真正的初始化在首次显示时完成。
-        _ = Dispatcher.InvokeAsync(async () =>
-        {
-            try
-            {
-                var env = await DevEnv.Host.WebView.WebView2EnvironmentFactory.GetSharedAsync();
-                window.AttachEnvironment(env);
-            }
-            catch
-            {
-                // 环境创建失败由 TranslatorWindow 自己的错误状态提示
-            }
-        });
-        return window;
     }
 
     #endregion
@@ -834,7 +778,6 @@ public partial class App : System.Windows.Application
                 : tab;
             OpenFeatureOrLauncher(tool);
         }));
-        HostCallbacks.OnShowTranslator += request => Dispatcher.BeginInvoke(new Action(() => ShowTranslatorWindow(request)));
         HostCallbacks.OnShowMainWindow += () => Dispatcher.BeginInvoke(new Action(ShowMainWindow));
         // 兼容旧回调：开发环境与熔岩环境已并入主窗口，监控仍打开对应独立工具
         HostCallbacks.OnShowDevelopmentWindow += () =>

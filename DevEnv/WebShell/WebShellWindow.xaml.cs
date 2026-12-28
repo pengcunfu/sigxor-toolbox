@@ -18,9 +18,8 @@ namespace DevEnv.Host.WebShell;
 
 /// <summary>
 /// 产品主窗口（Vue 壳）：无原生标题栏 + 一个 WebView2。图标、标题、最小化 / 最大化 /
-/// 关闭与拖动区都由 Vue 顶部菜单栏绘制（预览页有自己的一套）；工具窗、设置、关于、
-/// 剪贴板、文件预览都在 SPA 内路由；熔岩翻译复用同一个 WebView2 加载翻译站，
-/// 翻译页浮动条同样提供窗口按钮；截图 / OCR / 语音浮层保持原生。
+/// 关闭与拖动区都由 Vue 顶部菜单栏绘制（预览页有自己的一套）；工具窗、设置、关于与
+/// 文件预览都在 SPA 内路由；截图 / OCR / 取色浮层保持原生。
 /// </summary>
 public partial class WebShellWindow : Window
 {

@@ -61,10 +61,6 @@ export function handleMockRequest(request: { id: number; method: string; params?
     case 'sigxor.model.openFolder':
       return { ok: true, message: '已打开目录（浏览器模拟）' }
 
-    case 'sigxor.voice.start':
-    case 'sigxor.voice.stop':
-      return { ok: true, message: '语音服务操作已发送（浏览器模拟）' }
-
     case 'sigxor.model.download':
     case 'sigxor.model.delete':
     case 'sigxor.models.migrate':
@@ -602,9 +598,6 @@ export function handleMockRequest(request: { id: number; method: string; params?
     case 'system.run':
       return { ok: true, message: `已请求运行系统工具 ${String(params.key ?? '')}（浏览器模拟）` }
 
-    case 'translator.open':
-      return { ok: true, message: '已请求打开熔岩翻译（浏览器模拟）' }
-
     case 'window.hide':
       return { ok: true, message: '已请求隐藏主窗口（浏览器模拟）' }
 
@@ -625,7 +618,6 @@ function mockConfig() {
     language: 'zh-CN',
     darkMode: false,
     showWindowHotkey: 'Ctrl+Alt+D',
-    translatorHotkey: 'Alt+Space',
   }
 }
 
@@ -669,17 +661,6 @@ function mockSigXorSettings() {
     autoStartEnabled: true,
     checkUpdatesOnStartup: true,
     trayHintShown: false,
-    voice: {
-      shortcut: 'right-alt',
-      holdThresholdSeconds: 0.4,
-      engine: 'sensevoice',
-      language: 'auto',
-      useClipboard: true,
-      typingDelay: 0.05,
-      autoStartService: true,
-      debugMode: false,
-      saveAudioFiles: false,
-    },
     capture: { enabled: true, modifier: 'alt', allowBareBacktick: false },
     preview: { openShortcut: 'Space', closeShortcut: 'Esc' },
     ui: { showNotifications: true, minimizeToTray: true, silentStart: true },
@@ -690,14 +671,6 @@ function mockSigXorSettings() {
 function mockSigXorStatus() {
   return {
     available: true,
-    voiceInstalled: true,
-    voiceRunning: true,
-    voiceProcessing: false,
-    voiceStatus: '语音服务就绪（浏览器模拟）',
-    speechInstalled: true,
-    speechLegacy: false,
-    speechSize: 241591910,
-    speechStatus: 'SenseVoice 已就绪',
     ocrReady: true,
     ocrLegacy: false,
     ocrSize: 31457280,
@@ -706,9 +679,8 @@ function mockSigXorStatus() {
     components: [
       { id: 'office', name: 'Office 预览', installed: true, version: '1.4.2', approximateBytes: 2100000 },
       { id: 'ocr', name: 'OCR 引擎', installed: true, version: '1.4.2', approximateBytes: 11700000 },
-      { id: 'voice', name: '语音引擎', installed: true, version: '1.4.2', approximateBytes: 7600000 },
     ],
-    shortcutHint: '语音：右 Alt；截屏：左 Alt + `；文件预览：空格；关闭预览：Esc。',
+    shortcutHint: '截屏：Alt + `；文件预览：空格；关闭预览：Esc。',
   }
 }
 
@@ -718,14 +690,14 @@ function item(
   category: string,
   description: string,
   color: string,
-  action: 'tool' | 'system' | 'translator' | 'placeholder',
+  action: 'tool' | 'system' | 'placeholder',
 ) {
   return { id, title, category, description, glyph: '', color, action }
 }
 
 function mockCatalog() {
   return {
-    toolCount: 18,
+    toolCount: 17,
     generatedAt: new Date().toISOString(),
     groups: [
       {
@@ -733,12 +705,6 @@ function mockCatalog() {
         title: '实用工具',
         inMenu: true,
         categories: [
-          {
-            name: '窗口入口',
-            items: [
-              item('translator', '熔岩翻译', '窗口入口', '翻译剪贴板文本', '#EA580C', 'translator'),
-            ],
-          },
           {
             name: '文本与编码',
             items: [

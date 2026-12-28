@@ -12,7 +12,7 @@
 - 启动行为：`App.OnStartup` 在 `ApplicationIdle` 预热后**直接显示主界面**；带 `DEVENV_START_PAGE` 调试路由时只打开目标路由。托盘单击 /「显示主窗口」/ `Ctrl+Alt+D` / 二次启动仍可唤出。
 - 给窗口挂 Owner 前必须确认宿主窗口 `IsVisible`——owner 隐藏时 owned 窗口不会显示（模态框按此处理）。
 - **单实例与开发模式**：正式实例（Release）由 `DevEnv/Infrastructure/SingleInstance.cs` 的互斥锁保证单实例，二次启动把命令行文件经命名管道转给主实例并唤醒主窗口；开发模式（`make run` / Debug / `DEVENV_DEV=1`，见 `DevEnv/Infrastructure/DevMode.cs`）跳过单实例，可与正式版并存。全局热键统一经 `DevMode.ShouldRegisterHotkeys()` 判断：正式实例总是注册；开发模式只在没有正式实例运行（`SingleInstance.IsPrimaryRunning()` 为 false）时注册 `RegisterHotKey` 与 SigXor 低级键盘钩子，与正式版并存时跳过以免两边同时响应。新增全局热键入口时要同样判断 `DevMode.ShouldRegisterHotkeys()`。
-- 托盘入口：**单击托盘图标 = 显示主窗口**，与右键「显示主窗口」、`Ctrl+Alt+D`、二次启动一致；**熔岩翻译 / 文件快速预览 / 区域截图**仍在托盘右键；**不要**再加「启动器…」「启动语音服务」「停止语音服务」「语音与截屏设置…」（设置只在 SPA 设置页）。
+- 托盘入口：**单击托盘图标 = 显示主窗口**，与右键「显示主窗口」、`Ctrl+Alt+D`、二次启动一致；**文件快速预览 / 区域截图**仍在托盘右键；**不要**再加「启动器…」「启动语音服务」「停止语音服务」（设置只在 SPA 设置页）。
 - 与 SigXor 的 `GlobalHotkeyService` 是两个独立钩子，互不影响。
 
 ## 性能与诊断
@@ -21,13 +21,12 @@
 - **全局热键宿主是消息窗口**：`EnsureHotkeyHost` 用 `HwndSource` + `HWND_MESSAGE`，不要改回隐藏的 WPF `Window`；后者会多一次窗口模板 / 合成器初始化，实测多约 130 ms。
 - **全局热键跟随宿主生命周期**：主窗句柄就绪后注册，窗口关闭时释放；句柄重建时需 `Rebind` 补注册。热键挂在 `App` 启动时创建的**隐藏 HWND**（`_hotkeySource`）上，不依赖任何窗口。
 - **启动器图标按显示尺寸解码**：`FilePathToImageConverter` 的 `ConverterParameter=96` 让 256px 缓存图标按 96px 解码，并按 48 MB / 512 项做 LRU。新增图标使用时不要传 `DecodePixelWidth` 之外的值，也不要去掉上限。
-- **语音引擎空闲释放**：语音服务启动后连续 10 分钟无操作会释放模型（实测约 300 MB），下一次按语音键自动重新加载；按住不放时，加载完成后会继续进入录音。`DEVENV_VOICE_IDLE_SECONDS` 可把 10 分钟改成更短的时间用于自检，`DEVENV_DISABLE_VOICE_AUTOSTART=1` 可跳过启动预加载。
 - **注入按键**：`DEVENV_ALLOW_INJECTED_HOTKEYS=1` 只用于自动化验证热键链路；默认忽略 `LLKHF_INJECTED`，避免程序自己注入文字时再次触发热键。
 
 ## WPF 界面约定
 
 - **WPF 与 WinForms 同名类型必须显式别名**。`DevEnv.Host` 同时开了 `UseWPF` 与 `UseWindowsForms`（后者只为托盘与文件对话框），并已 `<Using Remove="System.Windows.Forms" />`；需要时写 `using Forms = System.Windows.Forms;`、`using WpfClipboard = System.Windows.Clipboard;`，**不要**裸写 `using System.Windows.Forms;`。
-- **颜色一律走主题资源**。原生 WPF 界面（Hosts 编辑器、SigXor 浮层）颜色只能用 `Themes/Palette.*.xaml` 里的 key（控件样式已统一用 `DynamicResource`），不要在 XAML 里写死颜色；Vue 界面颜色走 `webui/src/styles/tokens.css` / `theme.css` 的 CSS 变量。原生菜单只用 `Menu*` 这组 key（`MenuForegroundBrush` / `MenuMutedBrush` / `MenuPopupBackgroundBrush` / `MenuPopupBorderBrush` / `MenuHoverBrush` / `MenuSeparatorBrush`），`Palette.Light/Dark` 必须同步定义同名 key。截图 / 取色 / 选区 / 语音浮窗的功能性黑白配色是例外。
+- **颜色一律走主题资源**。原生 WPF 界面（Hosts 编辑器、SigXor 浮层）颜色只能用 `Themes/Palette.*.xaml` 里的 key（控件样式已统一用 `DynamicResource`），不要在 XAML 里写死颜色；Vue 界面颜色走 `webui/src/styles/tokens.css` / `theme.css` 的 CSS 变量。原生菜单只用 `Menu*` 这组 key（`MenuForegroundBrush` / `MenuMutedBrush` / `MenuPopupBackgroundBrush` / `MenuPopupBorderBrush` / `MenuHoverBrush` / `MenuSeparatorBrush`），`Palette.Light/Dark` 必须同步定义同名 key。截图 / 取色 / 选区浮窗的功能性黑白配色是例外。
 - **页面级 XAML 异常是静默的**。视图加载失败不会弹窗，只会整页不显示；排查先看 `文档\FNSoftware\DevEnv\AppData\crash.log`。
 - **样式不能跨兄弟类型 `BasedOn`**。WPF 只允许 `BasedOn` 自己或自己的基类；`CheckBox` 与 `RadioButton` 互不为基类，公共部分必须抽到 `ToggleButton` 基样式上。
-- **WPF 菜单不能当主菜单**。`Themes/Controls.xaml` 的隐式 `Menu` 样式设了 `IsMainMenu="False"`：Alt 在本程序里是全局键（右 Alt 语音键，语音键也可配置成左 Alt），保留主菜单会让单独按一下 Alt 抬起时把键盘焦点从编辑框移到菜单栏，之后输入的字符被当成访问键吞掉。`Alt + 字母` 访问键不受影响；不要改成 `True`。Vue 菜单栏不依赖 WPF 菜单样式。
+- **WPF 菜单不能当主菜单**。`Themes/Controls.xaml` 的隐式 `Menu` 样式设了 `IsMainMenu="False"`：Alt 在本程序里是全局键（截图组合键 `Alt + \`` 与系统窗口菜单的修饰键），保留主菜单会让单独按一下 Alt 抬起时把键盘焦点从编辑框移到菜单栏，之后输入的字符被当成访问键吞掉。`Alt + 字母` 访问键不受影响；不要改成 `True`。Vue 菜单栏不依赖 WPF 菜单样式。

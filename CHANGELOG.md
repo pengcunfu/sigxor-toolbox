@@ -4,6 +4,22 @@
 
 格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [2.3.32] - 2026-12-28
+
+### Changed
+- 语音输入独立为单独项目：DevEnv 移除顶部菜单「语音输入」入口、`#/tools/voice-input` 路由与 `VoiceInputToolPage.vue`、`sigxor.voice.start` / `sigxor.voice.stop` bridge 接口、语音引擎可选组件与 SenseVoice 模型管理（模型接口只保留 `ocr`），工具目录与前端菜单不再显示语音输入（工具总数 17 项）；系统工具 `sigxor_settings` 改名为「截屏与预览设置」并打开设置快捷键页签
+
+### Removed
+- 移除 DevEnv 内置语音输入：删除 `DevEnv/SigXor/Toolkit/Voice`（`VoiceInputService`、`AudioCapture`、`SpeechRecognizer`、`SpeechModelManager`、`VoiceOverlayManager`、`VoiceOverlayWindow`、`VoiceServiceStatus`）、`Toolkit/Input/TextInjector`、`ModelDownloadProgress`、`VoiceSettings` 与 `AppSettings.Voice`、`ShortcutDefinition` 的语音键辅助方法与 `ScreenshotService` 的语音避让逻辑；`SigXorHost` 移除语音服务装配与自动启动，`HostCallbacks` / `WebShellBridge` / `WebShellProbe` 移除语音状态与启停，`ComponentCatalog` 移除 `voice` 组件，`DevEnv.csproj` 移除 `NAudio` 与 `org.k2fsa.sherpa.onnx` 依赖，打包脚本与发布工作流只产出 `office` / `ocr` 两个组件；`ShortcutDefinitionTests` 去掉语音键用例；旧数据目录 `文档\FNSoftware\SigXor` 保持原样
+
+## [2.3.31] - 2026-12-28
+
+### Changed
+- 熔岩翻译独立为单独项目：DevEnv 移除顶部菜单与工具目录的「熔岩翻译」入口、`Alt+Space` 热键、`translator.open` bridge 接口与快捷键设置项，工具目录与前端菜单不再显示熔岩翻译（实用工具 17 项，工具总数 18 项不变）；`data.json` 的 `Config.TranslatorHotkey` 不再读写
+
+### Removed
+- 移除 DevEnv 内置熔岩翻译：删除 `DevEnv.Core/Translator`（站点目录、配置与 DOM 填充脚本）、`TranslatorRequest`、`TranslatorService`、独立窗 `Windows/TranslatorWindow` 与站点图标 `Windows/TranslatorIcons.xaml`、宿主 `WebView2Ui`、`docs/熔岩翻译助手.md` 与 `WebTranslateCatalogTests`；`HostCallbacks.OnShowTranslator`、`TrayIconHost.TranslatorRequested`、`GlobalHotkeys` 翻译热键与 `CoreServices.Translator` 同步删除；`--webui-check` 去掉翻译站点目录断言，`HotkeyValidatorTests` 去掉熔岩翻译重复绑定用例；旧数据目录 `文档\FNSoftware\DevEnv\Translator` 保持原样
+
 ## [2.3.29] - 2026-12-28
 
 ### Changed

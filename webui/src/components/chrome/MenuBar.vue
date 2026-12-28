@@ -33,9 +33,6 @@ const activeGroup = computed(() => {
   return ''
 })
 
-/** 语音输入是独立一级菜单，直接进入工具页。 */
-const activeVoice = computed(() => route.path === '/tools/voice-input')
-
 /** 开发环境 / 熔岩环境作为一级菜单放在工具菜单之后，当前路由高亮。 */
 const activeWorkspace = computed(() => (route.path === '/devenv' || route.path === '/lava' ? route.path : ''))
 
@@ -88,11 +85,6 @@ async function runItem(item: CatalogItem) {
     if (item.action === 'system') {
       const result = await rpc.invoke('system.run', { key: item.id })
       result.ok ? ElMessage.success(result.message || `已运行 ${item.title}`) : ElMessage.warning(result.message)
-      return
-    }
-
-    if (item.action === 'translator') {
-      await rpc.invoke('translator.open', { text: '' })
       return
     }
 
@@ -239,16 +231,6 @@ onBeforeUnmount(() => {
         </div>
       </div>
     </div>
-
-    <button
-      class="menu-title"
-      :class="{ active: activeVoice }"
-      type="button"
-      data-testid="menu-voice-input"
-      @click="router.push('/tools/voice-input')"
-    >
-      语音输入
-    </button>
 
     <button
       class="menu-title"

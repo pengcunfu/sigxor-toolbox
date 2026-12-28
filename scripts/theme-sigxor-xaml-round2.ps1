@@ -6,7 +6,7 @@
 #
 # 保持不变的：
 #   Transparent            —— 无色，不是主题色
-#   截图 / 取色 / 选区 / 语音浮窗里的 Black 与 White —— 功能性高对比配色
+#   截图 / 取色 / 选区浮窗里的 Black 与 White —— 功能性高对比配色
 #
 # 用法：.\scripts\theme-sigxor-xaml-round2.ps1 [-DryRun]
 #
@@ -18,13 +18,12 @@ $ErrorActionPreference = 'Stop'
 $repoRoot = Split-Path $PSScriptRoot -Parent
 $xamlDir = Join-Path $repoRoot 'DevEnv\SigXor'
 
-# 功能性配色文件：盖在截图 / 语音内容之上，必须保持不透明与高对比
+# 功能性配色文件：盖在截图内容之上，必须保持不透明与高对比
 $functionalFiles = @(
     'Toolkit\Capture\RegionSelectorWindow.xaml',
     'Toolkit\Capture\ScreenshotPreviewWindow.xaml',
     'Toolkit\Capture\ScreenshotToolbarWindow.xaml',
-    'Toolkit\Ocr\OcrResultWindow.xaml',
-    'Toolkit\Voice\VoiceOverlayWindow.xaml'
+    'Toolkit\Ocr\OcrResultWindow.xaml'
 )
 
 # 命名色 -> 主题资源

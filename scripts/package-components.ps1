@@ -1,4 +1,4 @@
-﻿# Package optional components (Office / OCR / Voice) from a full publish directory.
+﻿# Package optional components (Office / OCR) from a full publish directory.
 # Usage:
 #   .\scripts\package-components.ps1 -FullPublishDir .\artifacts\full -Version 1.3.0 -OutputDir .\artifacts\components
 # The full publish must be produced with -p:DevEnvIncludeOptionalComponents=true and
@@ -61,7 +61,6 @@ $ocrFiles = @(
     'Clipper2Lib.dll',
     'System.Numerics.Tensors.dll'
 ) + $ortFiles
-$voiceFiles = @('sherpa-onnx.dll', 'sherpa-onnx-c-api.dll', 'System.Numerics.Tensors.dll') + $ortFiles
 
 $components = @(
     @{
@@ -75,12 +74,6 @@ $components = @(
         Name = 'OCR 引擎'
         Files = $ocrFiles
         Models = @('models\v5\ch_PP-LCNet_x0_25_textline_ori_cls_mobile.onnx')
-    },
-    @{
-        Id = 'voice'
-        Name = '语音引擎'
-        Files = $voiceFiles
-        Models = @()
     }
 )
 
@@ -130,17 +123,6 @@ try {
             size  = $size
             sha256 = $hash
             urls  = $urls
-        }
-    }
-
-    # OCR 与语音必须使用同一份 onnxruntime；从同一份完整发布复制后哈希应完全一致。
-    foreach ($file in $ortFiles) {
-        $ocrCopy = Join-Path $stagingRoot "ocr\$file"
-        $voiceCopy = Join-Path $stagingRoot "voice\$file"
-        $ocrHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $ocrCopy).Hash
-        $voiceHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $voiceCopy).Hash
-        if ($ocrHash -ne $voiceHash) {
-            throw "onnxruntime 文件哈希不一致: $file"
         }
     }
 } finally {
