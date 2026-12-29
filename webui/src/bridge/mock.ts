@@ -96,9 +96,6 @@ export function handleMockRequest(request: { id: number; method: string; params?
     case 'shell.openLogs':
       return { ok: true, message: '已打开（浏览器模拟）' }
 
-    case 'codec.convert':
-      return { ok: true, text: String(params.input ?? ''), error: '' }
-
     case 'color.convert':
       return {
         ok: true,
@@ -664,7 +661,7 @@ function item(
 
 function mockCatalog() {
   return {
-    toolCount: 17,
+    toolCount: 16,
     generatedAt: new Date().toISOString(),
     groups: [
       {
@@ -672,12 +669,6 @@ function mockCatalog() {
         title: '实用工具',
         inMenu: true,
         categories: [
-          {
-            name: '文本与编码',
-            items: [
-              item('codec', '编码工具箱', '文本与编码', '编解码 / 加解密 / 哈希 / 时间', '#4F46E5', 'tool'),
-            ],
-          },
           {
             name: '文件与图像',
             items: [

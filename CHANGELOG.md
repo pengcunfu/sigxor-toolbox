@@ -4,7 +4,15 @@
 
 格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
-## [2.3.34] - 2026-12-28
+## [2.3.37] - 2026-12-29
+
+### Changed
+- 编码工具箱独立为单独项目 SigEncrypt（`..\SigEncrypt`，显示名「燧岚编码工具箱」，纯 WPF）：DevEnv 移除顶部菜单与工具目录的「编码工具箱」入口（实用工具 16 项，工具总数 16 项）、`#/tools/codec` 路由与 `CodecToolPage.vue`、`codec.convert` bridge 接口与 `CodecResult` / mock 类型，工具目录不再有「文本与编码」分类
+
+### Removed
+- 移除 DevEnv 内置编码工具箱：删除 `DevEnv.Core/Codec/CodecToolkit.cs`（Base64 / URL / Hex / Unicode / HTML 编解码、AES-256-CBC 与 XOR 加解密、哈希、Unix 时间转换），`WebShellBridge` 移除 `codec.convert` 分发与 `MigratedToolRoutes` 映射，`WebShellProbe` 去掉编码工具页与 Base64 断言（改为检查颜色工具路由）；文档同步更新
+
+## [2.3.36] - 2026-12-28
 
 ### Changed
 - 文件快速预览独立为单独项目 SigXorQuickLook（`..\SigXorQuickLook`，显示名「燧岚快速预览」）：DevEnv 移除托盘「文件快速预览…」入口、`#/preview` 路由与 `PreviewPage.vue`、`preview.*` bridge 接口与事件、命令行文件预览与单实例文件转发、`HostCallbacks.OnOpenFilePreview` 与系统工具 `file_preview`，系统工具 `sigxor_settings` 改名为「截屏设置」

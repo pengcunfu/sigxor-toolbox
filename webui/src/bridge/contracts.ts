@@ -122,12 +122,6 @@ export interface UpdateStatus {
   error?: string | null
 }
 
-export interface CodecResult {
-  ok: boolean
-  text: string
-  error: string
-}
-
 export interface ColorResult {
   ok: boolean
   error: string
@@ -501,18 +495,6 @@ export interface Api {
   'update.apply': { params: void; result: OperationResult }
   'shell.openUrl': { params: { url: string }; result: OperationResult }
   'shell.openLogs': { params: void; result: OperationResult }
-  'codec.convert': {
-    params: {
-      kind: string
-      operation: string
-      input: string
-      encoding?: string
-      password?: string
-      algorithm?: string
-      useMilliseconds?: boolean
-    }
-    result: CodecResult
-  }
   'color.convert': {
     params: { hex?: string; r?: number; g?: number; b?: number; a?: number }
     result: ColorResult

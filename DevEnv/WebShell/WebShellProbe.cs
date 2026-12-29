@@ -373,9 +373,9 @@ public static class WebShellProbe
                             {
                                 string id = item.GetProperty("id").GetString() ?? "";
                                 string action = item.GetProperty("action").GetString() ?? "";
-                                if (id == "codec" && action == "route"
+                                if (id == "color" && action == "route"
                                     && item.TryGetProperty("route", out JsonElement route)
-                                    && route.GetString() == "/tools/codec")
+                                    && route.GetString() == "/tools/color")
                                     migratedRoute = true;
                                 if (id == "arp-guard" && action == "route")
                                     fullCoverage = true;
@@ -509,7 +509,6 @@ public static class WebShellProbe
             {
                 (string Route, string TestId)[] toolPages =
                 [
-                    ("/tools/codec", "tool-codec"),
                     ("/tools/color", "tool-color"),
                     ("/tools/sysinfo", "tool-sysinfo"),
                     ("/tools/startup", "tool-startup"),
@@ -549,7 +548,6 @@ public static class WebShellProbe
                     window.__probeTools = null;
                     (async () => {
                       const r = {};
-                      r.codec = await window.__devenvInvoke('codec.convert', { kind: 'base64', operation: 'encode', input: 'hello' });
                       r.color = await window.__devenvInvoke('color.convert', { hex: '#3B82F6' });
                       r.sysinfo = await window.__devenvInvoke('sysinfo.get');
                       r.startup = await window.__devenvInvoke('startup.get');
@@ -608,8 +606,6 @@ public static class WebShellProbe
                     && value.TryGetProperty("ok", out JsonElement ok)
                     && ok.ValueKind == JsonValueKind.True;
 
-                Check("Base64 编码", JsonOk("codec")
-                    && root.GetProperty("codec").GetProperty("text").GetString() == "aGVsbG8=");
                 Check("颜色转换", JsonOk("color")
                     && root.GetProperty("color").GetProperty("hex").GetString() == "#3B82F6");
                 Check("系统信息", root.TryGetProperty("sysinfo", out JsonElement sysinfo)

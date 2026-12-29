@@ -24,7 +24,6 @@ public static class ToolCatalog
     public static IReadOnlyList<(string Key, string Name, string Category, string Description, string Glyph, string Color)>
         UtilityDefinitions { get; } =
     [
-        ("codec", "编码工具箱", "文本与编码", "编解码 / 加解密 / 哈希 / 时间", "", "#4F46E5"),
         ("image", "图像格式转换器", "文件与图像", "图像格式转换与压缩", "", "#16A34A"),
         ("file-tools", "文件解锁与粉碎", "文件与图像", "解除占用与安全粉碎", "", "#0369A1"),
         ("color", "颜色工具", "文件与图像", "HEX / RGB / HSL 互转", "", "#DB2777"),
@@ -63,7 +62,6 @@ public static class ToolCatalog
         ("net-repair", "断网修复"),
         ("arp-guard", "ARP 防护"),
         ("hosts", "Hosts 文件编辑器"),
-        ("codec", "编码工具箱"),
         ("file-tools", "文件解锁与粉碎"),
         ("disk-cleaner", "C 盘清理"),
         ("image", "图像格式转换器"),

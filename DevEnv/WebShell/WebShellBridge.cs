@@ -7,7 +7,6 @@ using System.Text.Json.Serialization;
 using System.Windows;
 using System.Windows.Threading;
 using DevEnv.Core;
-using DevEnv.Core.Codec;
 using DevEnv.Core.ColorTools.Models;
 using DevEnv.Core.ColorTools.Services;
 using DevEnv.Core.Components;
@@ -66,7 +65,6 @@ internal sealed class WebShellBridge : IDisposable
     /// <summary>已迁移到 Vue 的工具 → SPA 路由。迁移一个就加一条。</summary>
     private static readonly Dictionary<string, string> MigratedToolRoutes = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["codec"] = "/tools/codec",
         ["color"] = "/tools/color",
         ["sysinfo"] = "/tools/sysinfo",
         ["startup"] = "/tools/startup",
@@ -312,52 +310,6 @@ internal sealed class WebShellBridge : IDisposable
             case "sigxor.models.migrate":
                 _ = MigrateModelsAsync();
                 return new OperationDto { Ok = true, Message = "开始迁移旧版模型" };
-
-            case "codec.convert":
-            {
-                string kind = (GetString(parameters, "kind") ?? "").ToLowerInvariant();
-                string operation = (GetString(parameters, "operation") ?? "").ToLowerInvariant();
-                string input = GetString(parameters, "input") ?? "";
-                string encoding = GetString(parameters, "encoding") ?? "UTF-8";
-                string password = GetString(parameters, "password") ?? "";
-                string algorithm = GetString(parameters, "algorithm") ?? "SHA256";
-                bool useMilliseconds = GetBool(parameters, "useMilliseconds");
-
-                CodecResult result = kind switch
-                {
-                    "base64" => operation == "decode"
-                        ? CodecToolkit.Base64Decode(input, encoding)
-                        : CodecToolkit.Base64Encode(input, encoding),
-                    "url" => operation == "decode"
-                        ? CodecToolkit.UrlDecode(input)
-                        : CodecToolkit.UrlEncode(input),
-                    "hex" => operation == "decode"
-                        ? CodecToolkit.HexDecode(input, encoding)
-                        : CodecToolkit.HexEncode(input, encoding),
-                    "unicode" => operation == "decode"
-                        ? CodecToolkit.UnicodeDecode(input)
-                        : CodecToolkit.UnicodeEncode(input),
-                    "html" => operation == "decode"
-                        ? CodecToolkit.HtmlDecode(input)
-                        : CodecToolkit.HtmlEncode(input),
-                    "aes" => operation == "decode"
-                        ? CodecToolkit.AesDecrypt(input, password, encoding)
-                        : CodecToolkit.AesEncrypt(input, password, encoding),
-                    "xor" => operation == "decode"
-                        ? CodecToolkit.XorDecryptHex(input, password, encoding)
-                        : CodecToolkit.XorCrypt(input, password, encoding),
-                    "hash" => CodecToolkit.HashText(input, algorithm, encoding),
-                    "time" => operation switch
-                    {
-                        "todate" => CodecToolkit.UnixToDateTime(input, useMilliseconds),
-                        "tounix" => CodecToolkit.DateTimeToUnix(input, useMilliseconds),
-                        _ => CodecToolkit.NowTimestamps(),
-                    },
-                    _ => CodecResult.Fail("未知的编码工具类型"),
-                };
-
-                return new { ok = result.Ok, text = result.Text, error = result.Error };
-            }
 
             case "color.convert":
             {

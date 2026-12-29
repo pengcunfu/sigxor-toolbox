@@ -7,7 +7,6 @@ import DevEnvWorkspace from '@/workspaces/DevEnvWorkspace.vue'
 import LavaWorkspace from '@/workspaces/LavaWorkspace.vue'
 import ToolPlaceholderPage from '@/pages/ToolPlaceholderPage.vue'
 
-const CodecToolPage = () => import('@/tools/CodecToolPage.vue')
 const ColorToolPage = () => import('@/tools/ColorToolPage.vue')
 const SysInfoToolPage = () => import('@/tools/SysInfoToolPage.vue')
 const StartupToolPage = () => import('@/tools/StartupToolPage.vue')
@@ -33,7 +32,6 @@ const router = createRouter({
     { path: '/lava', name: 'lava', component: LavaWorkspace, meta: { title: '熔岩环境' } },
     { path: '/catalog', redirect: '/' },
     { path: '/catalog/:group', redirect: '/' },
-    { path: '/tools/codec', component: CodecToolPage, meta: { title: '编码工具箱' } },
     { path: '/tools/color', component: ColorToolPage, meta: { title: '颜色工具' } },
     { path: '/tools/sysinfo', component: SysInfoToolPage, meta: { title: '系统信息' } },
     { path: '/tools/startup', component: StartupToolPage, meta: { title: '启动项管理' } },
