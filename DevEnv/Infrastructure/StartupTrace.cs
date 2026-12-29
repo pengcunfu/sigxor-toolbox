@@ -69,15 +69,11 @@ internal static class StartupTrace
             {
                 try
                 {
-                    var dispatcher = System.Windows.Application.Current?.Dispatcher;
-                    if (dispatcher is null || dispatcher.CheckAccess())
-                        Mark(phase);
-                    else
-                        dispatcher.BeginInvoke(new Action(() => Mark(phase)));
+                    UiDispatcher.Post(() => Mark(phase));
                 }
                 catch
                 {
-                    // 应用已退出 / Dispatcher 已关闭：忽略
+                    // 应用已退出：忽略
                 }
             },
             TaskScheduler.Default);

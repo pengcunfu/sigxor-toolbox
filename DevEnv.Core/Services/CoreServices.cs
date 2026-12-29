@@ -12,7 +12,7 @@ namespace DevEnv.Core.Services;
 
 /// <summary>
 /// 应用服务定位器。取代原先的 ASP.NET DI 容器：所有服务都是进程内单例，
-/// WPF 视图模型直接 <c>CoreServices.Xxx.Method()</c> 调用。
+/// 宿主（bridge / 原生窗口）直接 <c>CoreServices.Xxx.Method()</c> 调用。
 /// </summary>
 public static class CoreServices
 {

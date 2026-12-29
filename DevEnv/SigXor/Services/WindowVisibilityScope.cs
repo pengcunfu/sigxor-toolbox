@@ -1,43 +1,44 @@
-using System.Windows;
+using Forms = System.Windows.Forms;
 
 namespace DevEnv.Host.SigXor.Services;
 
+/// <summary>
+/// 截图前临时隐藏本程序会挡住画面的原生窗口（更新窗），截图结束或取消后恢复。
+/// 主界面是 WebView2 窗口，捕获逻辑按「前台是否属于本进程」决定是否隐藏。
+/// </summary>
 public sealed class WindowVisibilityScope : IDisposable
 {
-    private readonly List<Window> _hidden = [];
+    private readonly List<Forms.Form> _hidden = [];
 
     public int HiddenCount => _hidden.Count;
 
     public static WindowVisibilityScope HideOwnedWindows()
     {
         var scope = new WindowVisibilityScope();
-        foreach (Window window in Application.Current.Windows)
-        {
-            if (!window.IsVisible) continue;
-            // 截图前隐藏会挡住画面的模块窗口；宿主设置与工具页已在主 WebView 内，
-            // 不再有独立设置窗需要处理。
-            if (window is not UpdateWindow)
-                continue;
+        UpdateWindow? window = UpdateWindow.Current;
+        if (window is null || window.IsDisposed || !window.Visible)
+            return scope;
 
-            try
-            {
-                window.Hide();
-                scope._hidden.Add(window);
-            }
-            catch
-            {
-            }
+        try
+        {
+            window.Hide();
+            scope._hidden.Add(window);
+        }
+        catch
+        {
+            // 窗口已销毁：忽略
         }
         return scope;
     }
 
     public void Restore()
     {
-        foreach (Window window in _hidden)
+        foreach (Forms.Form window in _hidden)
         {
             try
             {
-                window.Show();
+                if (!window.IsDisposed)
+                    window.Show();
             }
             catch
             {

@@ -5,7 +5,7 @@
 
 ## 可选组件
 
-- **基础包只带 Magick.NET 等核心依赖**。以下两类重依赖不在 `DevEnv.exe` 里，改为从 GitHub Release 的组件 zip 按需安装：
+- **基础包只带核心依赖**。以下两类重依赖不在 `DevEnv.exe` 里，改为从 GitHub Release 的组件 zip 按需安装：
   - `ocr`：`RapidOcrNet` + `SkiaSharp` + `Clipper2` + `System.Numerics.Tensors` + `onnxruntime`（下载约 12 MB，安装后约 30 MB）
 - 源码仍保留这些 `PackageReference`（直接引用类型，去掉会破坏编译）；`DevEnv/DevEnv.csproj` 的 `RemoveOptionalComponentsFromPublish` target 在生成 deps.json 与单文件 bundle 之前把运行时文件剔除。组件打包用 `-p:DevEnvIncludeOptionalComponents=true` 的完整发布；不要用 `ExcludeAssets` 改编译引用。
 - 组件清单 `components.json` 与组件 zip 放在 GitHub Release；App 通过 `https://github.com/pengcunfu/devenv.cn/releases/latest/download/components.json` 读取，支持 `urls` 数组回退镜像，`DEVENV_COMPONENTS_MANIFEST` 可覆盖地址。安装目录是 `文档\FNSoftware\DevEnv\AppData\Components\<id>\<version>`，状态在 `state.json`；下载校验 SHA256，解压做 zip-slip 校验。

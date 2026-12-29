@@ -1,53 +1,64 @@
 using System.Runtime.InteropServices;
-using System.Windows;
-using System.Windows.Interop;
 using DevEnv.Core.SigXor.Toolkit;
 
 namespace DevEnv.Host.SigXor.Services;
 
+/// <summary>原生窗口定位与前台辅助（纯 Win32 P/Invoke，不依赖 WPF）。</summary>
 public static class WindowPlacement
 {
     private const int GwlExStyle = -20;
     private const long WsExNoActivate = 0x08000000L;
     private const long WsExToolWindow = 0x00000080L;
     private const uint SwpNoActivate = 0x0010;
+    private const uint SwpNoZOrder = 0x0004;
     private const uint SwpShowWindow = 0x0040;
+    private const uint SwpFrameChanged = 0x0020;
     private static readonly IntPtr HwndTopmost = new(-1);
 
-    public static void SetPhysicalBounds(Window window, PixelRect bounds, bool activate = false)
+    /// <summary>按物理像素设置窗口位置 / 尺寸（屏幕坐标系）。</summary>
+    public static void SetPhysicalBounds(IntPtr hwnd, PixelRect bounds, bool activate = false)
     {
-        IntPtr hwnd = new WindowInteropHelper(window).Handle;
         if (hwnd == IntPtr.Zero)
-        {
-            window.Left = bounds.X;
-            window.Top = bounds.Y;
-            window.Width = bounds.Width;
-            window.Height = bounds.Height;
             return;
-        }
 
         uint flags = SwpShowWindow | (activate ? 0 : SwpNoActivate);
         SetWindowPos(hwnd, HwndTopmost, bounds.X, bounds.Y, bounds.Width, bounds.Height, flags);
     }
 
-    public static void SetNoActivate(Window window)
+    public static void SetNoActivate(IntPtr hwnd)
     {
-        IntPtr hwnd = new WindowInteropHelper(window).Handle;
-        if (hwnd == IntPtr.Zero) return;
+        if (hwnd == IntPtr.Zero)
+            return;
 
         long style = GetWindowLongPtr(hwnd, GwlExStyle).ToInt64();
         style |= WsExNoActivate | WsExToolWindow;
         SetWindowLongPtr(hwnd, GwlExStyle, new IntPtr(style));
     }
 
+    /// <summary>切换 WS_EX_TOOLWINDOW：临时把窗口从任务栏 / Alt+Tab 隐藏，不重建句柄。</summary>
+    public static void SetToolWindow(IntPtr hwnd, bool enabled)
+    {
+        if (hwnd == IntPtr.Zero)
+            return;
+
+        long style = GetWindowLongPtr(hwnd, GwlExStyle).ToInt64();
+        long updated = enabled ? (style | WsExToolWindow) : (style & ~WsExToolWindow);
+        if (updated == style)
+            return;
+
+        SetWindowLongPtr(hwnd, GwlExStyle, new IntPtr(updated));
+        SetWindowPos(hwnd, IntPtr.Zero, 0, 0, 0, 0,
+            SwpFrameChanged | SwpNoZOrder | SwpNoActivate | 0x0001 | 0x0002); // NOSIZE | NOMOVE
+    }
+
     /// <summary>
     /// 强制把窗口拉到前台。从托盘 / 全局热键唤起时，后台进程直接 Activate 常被
-    /// Windows 焦点规则拒绝，随后 Deactivated 会把启动器立刻关掉。
+    /// Windows 焦点规则拒绝通过。
     /// </summary>
-    public static void ForceForeground(Window window)
+    public static void ForceForeground(IntPtr hwnd)
     {
-        IntPtr hwnd = new WindowInteropHelper(window).Handle;
-        if (hwnd == IntPtr.Zero) return;
+        if (hwnd == IntPtr.Zero)
+            return;
 
         IntPtr foreground = GetForegroundWindow();
         uint foregroundThread = foreground != IntPtr.Zero
@@ -67,7 +78,6 @@ public static class WindowPlacement
 
             BringWindowToTop(hwnd);
             SetForegroundWindow(hwnd);
-            window.Activate();
         }
         finally
         {

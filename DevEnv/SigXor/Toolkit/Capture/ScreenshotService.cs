@@ -1,21 +1,20 @@
+using System.Drawing;
 using System.IO;
 using System.Runtime.InteropServices;
-using System.Windows.Media.Imaging;
-using System.Windows.Threading;
-using Microsoft.Win32;
 using DevEnv.Core.Components;
 using DevEnv.Core.SigXor.Toolkit;
 using CoreServices = DevEnv.Core.Services.CoreServices;
+using DevEnv.Host.Infrastructure;
 using DevEnv.Host.SigXor.Services;
 using DevEnv.Host.SigXor.Toolkit.Ocr;
+using Forms = System.Windows.Forms;
 
 namespace DevEnv.Host.SigXor.Toolkit.Capture;
 
 public sealed class ScreenshotService : IDisposable
 {
     private readonly SettingsService _settings;
-    private readonly WpfScreenService _screens;
-    private readonly Dispatcher _dispatcher;
+    private readonly ScreenService _screens;
     private readonly IDisposable _hotkeyRegistration;
     private WindowVisibilityScope? _visibility;
     private RegionSelectorWindow? _selector;
@@ -24,8 +23,8 @@ public sealed class ScreenshotService : IDisposable
     private OcrResultWindow? _ocrWindow;
     private OcrEngine? _ocrEngine;
     private string? _lastPickedColor;
-    private BitmapSource? _fullImage;
-    private BitmapSource? _regionImage;
+    private Bitmap? _fullImage;
+    private Bitmap? _regionImage;
     private PixelRect _virtualBounds;
     private bool _ocrBusy;
     private PixelRect _selectionScreenRect;
@@ -36,12 +35,10 @@ public sealed class ScreenshotService : IDisposable
     public ScreenshotService(
         SettingsService settings,
         GlobalHotkeyRouter router,
-        WpfScreenService screens,
-        Dispatcher dispatcher)
+        ScreenService screens)
     {
         _settings = settings;
         _screens = screens;
-        _dispatcher = dispatcher;
         _hotkeyRegistration = router.Register(300, OnKeyDown, OnKeyUp);
     }
 
@@ -59,7 +56,7 @@ public sealed class ScreenshotService : IDisposable
             if (!capture.Enabled) return false;
             if (!MatchesCaptureShortcut(capture)) return false;
             if (_isCapturing) return true;
-            _dispatcher.BeginInvoke(StartCapture);
+            UiDispatcher.Post(StartCapture);
             return true;
         }
 
@@ -67,13 +64,13 @@ public sealed class ScreenshotService : IDisposable
         {
             if (_preview?.IsColorPicking == true)
             {
-                _dispatcher.BeginInvoke(EndColorPick);
+                UiDispatcher.Post(EndColorPick);
                 return true;
             }
 
             if (_isCapturing)
             {
-                _dispatcher.BeginInvoke(CancelCapture);
+                UiDispatcher.Post(CancelCapture);
                 return true;
             }
         }
@@ -162,7 +159,7 @@ public sealed class ScreenshotService : IDisposable
 
         try
         {
-            BitmapSource? region = ScreenCaptureService.Crop(_fullImage, localRect);
+            Bitmap? region = ScreenCaptureService.Crop(_fullImage, localRect);
             if (region is null)
             {
                 Notify("截屏失败", "无法裁剪选区。");
@@ -191,13 +188,13 @@ public sealed class ScreenshotService : IDisposable
     private void PrewarmSelectionResultWindows()
     {
         // 选区窗显示后利用空闲时间只构造（不显示）预览窗和工具条，
-        // 等确认选区时省掉 XAML 构建耗时，避免松手瞬间顿一下。
-        _dispatcher.BeginInvoke(DispatcherPriority.Background, new Action(() =>
+        // 等确认选区时省掉窗体首次构造耗时，避免松手瞬间顿一下。
+        UiDispatcher.Post(() =>
         {
             if (_disposed || !_isCapturing || _selector is null) return;
             _preview ??= new ScreenshotPreviewWindow();
             _toolbar ??= new ScreenshotToolbarWindow(_screens);
-        }));
+        });
     }
 
     private void OnSelectionCancelled(object? sender, EventArgs e) => FinishCapture();
@@ -212,7 +209,7 @@ public sealed class ScreenshotService : IDisposable
 
         _preview ??= new ScreenshotPreviewWindow();
         _preview.DragPositionChanged += OnPreviewPositionChanged;
-        _preview.Closed += OnPreviewClosed;
+        _preview.FormClosed += OnPreviewClosed;
         _preview.ColorCopied += OnColorCopied;
         _preview.ColorPickEnded += OnColorPickEnded;
         _preview.ShowAt(_regionImage, _selectionScreenRect, scale);
@@ -258,7 +255,7 @@ public sealed class ScreenshotService : IDisposable
         try
         {
             Directory.CreateDirectory(AppPaths.ScreenshotsDirectory);
-            var dialog = new SaveFileDialog
+            using var dialog = new Forms.SaveFileDialog
             {
                 Title = "保存截图",
                 Filter = "PNG 图片|*.png",
@@ -268,8 +265,8 @@ public sealed class ScreenshotService : IDisposable
                 InitialDirectory = AppPaths.ScreenshotsDirectory,
             };
 
-            bool? result = _toolbar is null ? dialog.ShowDialog() : dialog.ShowDialog(_toolbar);
-            if (result != true) return;
+            Forms.DialogResult result = _toolbar is null ? dialog.ShowDialog() : dialog.ShowDialog(_toolbar);
+            if (result != Forms.DialogResult.OK) return;
 
             ScreenCaptureService.SavePng(_regionImage, dialog.FileName);
             _toolbar?.ShowToast($"已保存: {Path.GetFileName(dialog.FileName)}");
@@ -295,7 +292,7 @@ public sealed class ScreenshotService : IDisposable
         }
 
         _ocrBusy = true;
-        BitmapSource image = _regionImage;
+        Bitmap image = _regionImage;
         ShowOcrResultDialog();
 
         try
@@ -303,7 +300,7 @@ public sealed class ScreenshotService : IDisposable
             _ocrEngine ??= new OcrEngine();
             string? text = await _ocrEngine.RecognizeAsync(
                 image,
-                message => _dispatcher.BeginInvoke(() => _ocrWindow?.SetBusy(message)));
+                message => UiDispatcher.Post(() => _ocrWindow?.SetBusy(message)));
 
             if (string.IsNullOrWhiteSpace(text))
             {
@@ -357,11 +354,11 @@ public sealed class ScreenshotService : IDisposable
     {
         if (!_isCapturing) return;
 
-        if (_preview is { IsVisible: false })
+        if (_preview is { Visible: false })
             _preview.Show();
         if (_toolbar is not null)
         {
-            if (!_toolbar.IsVisible)
+            if (!_toolbar.Visible)
                 _toolbar.Show();
             _toolbar.MoveNear(_selectionScreenRect);
         }
@@ -384,14 +381,14 @@ public sealed class ScreenshotService : IDisposable
 
         var window = new OcrResultWindow(_screens);
         _ocrWindow = window;
-        window.Closed += OnOcrWindowClosed;
+        window.FormClosed += OnOcrWindowClosed;
         window.ShowBusy("正在准备 OCR 模型...", _selectionScreenRect);
     }
 
     private void OnOcrWindowClosed(object? sender, EventArgs e)
     {
         if (sender is OcrResultWindow window)
-            window.Closed -= OnOcrWindowClosed;
+            window.FormClosed -= OnOcrWindowClosed;
         _ocrWindow = null;
         if (!_closing) FinishCapture();
     }
@@ -412,6 +409,8 @@ public sealed class ScreenshotService : IDisposable
             CloseOcrWindow();
             ClosePreview();
             CloseToolbar();
+            _regionImage?.Dispose();
+            _fullImage?.Dispose();
             _regionImage = null;
             _fullImage = null;
             _selectionScreenRect = default;
@@ -441,21 +440,18 @@ public sealed class ScreenshotService : IDisposable
         ScreenshotPreviewWindow preview = _preview;
         _preview = null;
         preview.DragPositionChanged -= OnPreviewPositionChanged;
-        preview.Closed -= OnPreviewClosed;
+        preview.FormClosed -= OnPreviewClosed;
         preview.ColorCopied -= OnColorCopied;
         preview.ColorPickEnded -= OnColorPickEnded;
         CloseWindowSafely(preview);
     }
 
-    /// <summary>
-    /// 预建但尚未 Show 的窗口没有 HWND，WPF 不允许直接 Close，跳过即可；
-    /// 已经显示过的照常关闭。
-    /// </summary>
-    private static void CloseWindowSafely(System.Windows.Window window)
+    /// <summary>关闭原生浮窗（未显示过的窗体同样可以安全 Close）。</summary>
+    private static void CloseWindowSafely(Forms.Form window)
     {
         try
         {
-            if (new System.Windows.Interop.WindowInteropHelper(window).Handle != IntPtr.Zero)
+            if (!window.IsDisposed)
                 window.Close();
         }
         catch
@@ -481,7 +477,7 @@ public sealed class ScreenshotService : IDisposable
         if (_ocrWindow is null) return;
         OcrResultWindow window = _ocrWindow;
         _ocrWindow = null;
-        window.Closed -= OnOcrWindowClosed;
+        window.FormClosed -= OnOcrWindowClosed;
         CloseWindowSafely(window);
     }
 

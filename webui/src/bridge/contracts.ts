@@ -122,15 +122,6 @@ export interface UpdateStatus {
   error?: string | null
 }
 
-export interface ColorResult {
-  ok: boolean
-  error: string
-  hex: string
-  rgb: string
-  hsl: string
-  palette: string[]
-}
-
 export interface SysInfoItem {
   name: string
   value: string
@@ -348,20 +339,6 @@ export interface HostsView {
   canWrite: boolean
 }
 
-export interface ImageConvertResult {
-  input: string
-  output: string | null
-  success: boolean
-  error: string | null
-}
-
-export interface ImageConvertBatch {
-  ok: boolean
-  successCount: number
-  totalCount: number
-  results: ImageConvertResult[]
-}
-
 export interface LockedProcessInfo {
   processId: number
   name: string
@@ -495,10 +472,6 @@ export interface Api {
   'update.apply': { params: void; result: OperationResult }
   'shell.openUrl': { params: { url: string }; result: OperationResult }
   'shell.openLogs': { params: void; result: OperationResult }
-  'color.convert': {
-    params: { hex?: string; r?: number; g?: number; b?: number; a?: number }
-    result: ColorResult
-  }
   'sysinfo.get': { params: void; result: SysInfoGroup[] }
   'monitor.snapshot': { params: void; result: SystemMonitorSnapshot }
   'monitor.stream.start': {
@@ -521,10 +494,6 @@ export interface Api {
   }
   'hosts.get': { params: void; result: HostsView }
   'hosts.save': { params: { text: string }; result: OperationResult }
-  'image.convert': {
-    params: { files: string[]; format: string; outputDirectory?: string; quality: number }
-    result: ImageConvertBatch
-  }
   'filetools.scan': { params: { path: string }; result: OperationResult }
   'filetools.endProcess': {
     params: { processId: number; entireTree: boolean }

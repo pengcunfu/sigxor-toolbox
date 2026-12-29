@@ -103,21 +103,6 @@ public sealed class UpdateStatusView
     public string? Error { get; init; }
 }
 
-/// <summary>图片转换结果一行。</summary>
-public sealed class ImageConvertResult
-{
-    public required string Input { get; init; }
-    public string? Output { get; init; }
-    public bool Success { get; init; }
-    public string? Error { get; init; }
-}
-
-public sealed class ImageConvertBatch
-{
-    public IReadOnlyList<ImageConvertResult> Results { get; init; } = [];
-    public int SuccessCount { get; init; }
-}
-
 /// <summary>Hosts 文件内容。</summary>
 public sealed class HostsFileView
 {

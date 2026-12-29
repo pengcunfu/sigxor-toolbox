@@ -16,7 +16,7 @@ public sealed record ToolGroupDefinition(
 
 /// <summary>
 /// 系统工具与实用工具的只读目录。
-/// SPA 的顶部菜单、占位页和启动页路由都从这里取数据，不再依赖旧 WPF 启动器 ViewModel。
+/// SPA 的顶部菜单、占位页和启动页路由都从这里取数据，不再依赖旧启动器 ViewModel。
 /// </summary>
 public static class ToolCatalog
 {
@@ -24,9 +24,7 @@ public static class ToolCatalog
     public static IReadOnlyList<(string Key, string Name, string Category, string Description, string Glyph, string Color)>
         UtilityDefinitions { get; } =
     [
-        ("image", "图像格式转换器", "文件与图像", "图像格式转换与压缩", "", "#16A34A"),
         ("file-tools", "文件解锁与粉碎", "文件与图像", "解除占用与安全粉碎", "", "#0369A1"),
-        ("color", "颜色工具", "文件与图像", "HEX / RGB / HSL 互转", "", "#DB2777"),
         ("network", "网络监控", "监控", "按进程查看连接与速率", "", "#2563EB"),
         ("processes", "进程监控", "监控", "CPU / 内存与结束进程", "", "#7C3AED"),
         ("services", "服务监控", "监控", "Windows 服务启停与启动类型", "", "#0891B2"),
@@ -64,10 +62,8 @@ public static class ToolCatalog
         ("hosts", "Hosts 文件编辑器"),
         ("file-tools", "文件解锁与粉碎"),
         ("disk-cleaner", "C 盘清理"),
-        ("image", "图像格式转换器"),
         ("startup", "启动项管理"),
         ("context-menu", "右键菜单管理"),
-        ("color", "颜色工具"),
         ("sysinfo", "系统信息"),
         ("wifi-password", "WiFi 密码查看器"),
     ];

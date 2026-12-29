@@ -1,7 +1,5 @@
 using DevEnv.Core;
 using System.Text.Json;
-using System.Windows;
-using System.Windows.Threading;
 using DevEnv.Core.SigXor.Toolkit;
 using DevEnv.Host.Infrastructure;
 using DevEnv.Host.SigXor.Services;
@@ -24,20 +22,18 @@ namespace DevEnv.Host.SigXor;
 public sealed class SigXorHost : IDisposable
 {
     private readonly SettingsService _settings = new();
-    private readonly Dispatcher _dispatcher;
 
     private GlobalHotkeyRouter? _hotkeyRouter;
     private GlobalHotkeyService? _hotkeys;
-    private DispatcherTimer? _hotkeyWatchdog;
-    private WpfScreenService? _screens;
+    private System.Threading.Timer? _hotkeyWatchdog;
+    private ScreenService? _screens;
     private ScreenshotService? _screenshotService;
 
     private UpdateWindow? _updateWindow;
     private bool _disposed;
 
-    public SigXorHost(Dispatcher dispatcher)
+    public SigXorHost()
     {
-        _dispatcher = dispatcher;
     }
 
     /// <summary>模块已初始化完成（热键钩子、后台服务就位）。</summary>
@@ -109,9 +105,9 @@ public sealed class SigXorHost : IDisposable
             KeyDown = _hotkeyRouter.HandleKeyDown,
             KeyUp = _hotkeyRouter.HandleKeyUp,
         };
-        _screens = new WpfScreenService();
+        _screens = new ScreenService();
 
-        _screenshotService = new ScreenshotService(_settings, _hotkeyRouter, _screens, _dispatcher);
+        _screenshotService = new ScreenshotService(_settings, _hotkeyRouter, _screens);
         _screenshotService.NotificationRequested += (title, message) => NotificationRequested?.Invoke(title, message);
 
         // 开发模式在没有正式实例运行时仍注册低级键盘钩子（截图），
@@ -135,12 +131,11 @@ public sealed class SigXorHost : IDisposable
     /// </summary>
     private void StartHotkeyWatchdog()
     {
-        _hotkeyWatchdog = new DispatcherTimer(DispatcherPriority.Background, _dispatcher)
-        {
-            Interval = TimeSpan.FromSeconds(15),
-        };
-        _hotkeyWatchdog.Tick += (_, _) => _hotkeys?.Reinstall();
-        _hotkeyWatchdog.Start();
+        _hotkeyWatchdog = new System.Threading.Timer(
+            _ => _hotkeys?.Reinstall(),
+            null,
+            TimeSpan.FromSeconds(15),
+            TimeSpan.FromSeconds(15));
     }
 
     /// <summary>开始区域截图（拖动选区 → 工具条 → OCR / 取色 / 保存）。</summary>
@@ -149,9 +144,9 @@ public sealed class SigXorHost : IDisposable
     /// <summary>打开设置：SPA 设置页对应页签。</summary>
     public void OpenSettings(SettingsSection section = SettingsSection.General)
     {
-        if (!_dispatcher.CheckAccess())
+        if (!UiDispatcher.CheckAccess())
         {
-            _dispatcher.Invoke(() => OpenSettings(section));
+            UiDispatcher.Send(() => OpenSettings(section));
             return;
         }
 
@@ -167,19 +162,19 @@ public sealed class SigXorHost : IDisposable
     /// <summary>打开更新窗口（单实例复用，关闭后重建）。</summary>
     public void OpenUpdateWindow()
     {
-        if (!_dispatcher.CheckAccess())
+        if (!UiDispatcher.CheckAccess())
         {
-            _dispatcher.Invoke(OpenUpdateWindow);
+            UiDispatcher.Send(OpenUpdateWindow);
             return;
         }
 
-        if (_updateWindow is not null)
+        if (_updateWindow is not null && !_updateWindow.IsDisposed)
         {
             try
             {
                 _updateWindow.Show();
                 _updateWindow.Activate();
-                _updateWindow.WindowState = WindowState.Normal;
+                _updateWindow.WindowState = System.Windows.Forms.FormWindowState.Normal;
                 return;
             }
             catch (ArgumentException)
@@ -190,11 +185,15 @@ public sealed class SigXorHost : IDisposable
         }
 
         var updater = new UpdateService();
-        _updateWindow = new UpdateWindow(new UpdateViewModel(updater));
-        _updateWindow.Closed += (_, _) => _updateWindow = null;
-        Host.Infrastructure.CursorScreen.Center(_updateWindow);
-        _updateWindow.Show();
-        _updateWindow.Activate();
+        var window = new UpdateWindow(new UpdateViewModel(updater));
+        _updateWindow = window;
+        window.FormClosed += (_, _) =>
+        {
+            if (ReferenceEquals(_updateWindow, window))
+                _updateWindow = null;
+        };
+        window.Show();
+        window.Activate();
     }
 
     /// <summary>启动时后台静默检查更新（受设置开关控制）；发现新版本用气泡轻提示。</summary>
@@ -224,8 +223,8 @@ public sealed class SigXorHost : IDisposable
         if (_disposed) return;
         _disposed = true;
 
-        try { _updateWindow?.Close(); } catch { }
-        try { _hotkeyWatchdog?.Stop(); _hotkeyWatchdog = null; } catch { }
+        try { if (_updateWindow is { IsDisposed: false }) _updateWindow.Close(); } catch { }
+        try { _hotkeyWatchdog?.Dispose(); _hotkeyWatchdog = null; } catch { }
         try { _screenshotService?.Dispose(); } catch { }
         try { _hotkeys?.Dispose(); } catch { }
     }

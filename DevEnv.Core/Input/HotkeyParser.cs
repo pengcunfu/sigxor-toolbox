@@ -4,7 +4,7 @@ namespace DevEnv.Core.Input;
 
 /// <summary>
 /// 组合键文本解析与格式化。持久化格式示例：<c>Ctrl+Alt+D</c>、<c>Alt+Space</c>、<c>Ctrl+Shift+`</c>。
-/// 纯逻辑，不依赖 WPF，主程序热键与设置页录制控件共用。
+/// 纯逻辑，不依赖 UI 框架，主程序热键与设置页录制共用。
 /// </summary>
 public static class HotkeyParser
 {

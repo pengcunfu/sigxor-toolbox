@@ -1,5 +1,5 @@
 using System.IO;
-using System.Windows;
+using Forms = System.Windows.Forms;
 
 namespace DevEnv.Host.Infrastructure;
 
@@ -23,7 +23,9 @@ public static class HostServices
         }
         catch (Exception ex)
         {
-            MessageBox.Show($"无法打开目录：{ex.Message}", "燧岚工具箱", MessageBoxButton.OK, MessageBoxImage.Warning);
+            Forms.MessageBox.Show(
+                $"无法打开目录：{ex.Message}", "燧岚工具箱",
+                Forms.MessageBoxButtons.OK, Forms.MessageBoxIcon.Warning);
         }
     }
 }

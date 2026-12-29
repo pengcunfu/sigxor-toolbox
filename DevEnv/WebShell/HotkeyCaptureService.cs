@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
-using System.Windows.Threading;
 using DevEnv.Core.Input;
+using DevEnv.Host.Infrastructure;
 
 namespace DevEnv.Host.WebShell;
 
@@ -24,16 +24,14 @@ internal sealed class HotkeyCaptureService : IDisposable
 
     private delegate IntPtr LowLevelKeyboardProc(int nCode, IntPtr wParam, IntPtr lParam);
 
-    private readonly Dispatcher _dispatcher;
     private readonly Action<HotkeyCaptureResult> _completed;
     private readonly LowLevelKeyboardProc _proc;
     private IntPtr _hookId;
     private IDisposable? _captureScope;
     private bool _finished;
 
-    public HotkeyCaptureService(Dispatcher dispatcher, Action<HotkeyCaptureResult> completed)
+    public HotkeyCaptureService(Action<HotkeyCaptureResult> completed)
     {
-        _dispatcher = dispatcher;
         _completed = completed;
         _proc = HookCallback;
     }
@@ -71,9 +69,7 @@ internal sealed class HotkeyCaptureService : IDisposable
                 {
                     // 修饰键状态必须在钩子回调里同步读取；投递到 UI 线程时用户可能已经松开。
                     HotkeyModifiers modifiers = GetModifiers();
-                    _dispatcher.BeginInvoke(
-                        new Action(() => OnKeyDown(virtualKey, modifiers)),
-                        DispatcherPriority.Input);
+                    UiDispatcher.Post(() => OnKeyDown(virtualKey, modifiers));
                     return (IntPtr)1;
                 }
             }

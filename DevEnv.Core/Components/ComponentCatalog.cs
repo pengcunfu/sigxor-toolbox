@@ -8,7 +8,7 @@ public sealed record ComponentDefinition(
     IReadOnlyList<string> KeyFiles);
 
 /// <summary>
-/// 可选组件目录。基础包只保留 Magick.NET；OCR 的托管与原生依赖
+/// 可选组件目录。基础包只保留核心依赖；OCR 的托管与原生依赖
 /// 通过 GitHub Release 的组件 zip 按需安装到「文档\FNSoftware\DevEnv\AppData\Components」。
 /// </summary>
 public static class ComponentCatalog

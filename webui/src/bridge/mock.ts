@@ -96,16 +96,6 @@ export function handleMockRequest(request: { id: number; method: string; params?
     case 'shell.openLogs':
       return { ok: true, message: '已打开（浏览器模拟）' }
 
-    case 'color.convert':
-      return {
-        ok: true,
-        error: '',
-        hex: String(params.hex ?? '#3B82F6'),
-        rgb: 'rgb(59, 130, 246)',
-        hsl: 'hsl(217, 91%, 60%)',
-        palette: ['#1D4ED8', '#2563EB', '#3B82F6', '#60A5FA', '#93C5FD'],
-      }
-
     case 'sysinfo.get':
       return [
         { title: '操作系统', items: [{ name: '系统名称', value: 'Windows 11（浏览器模拟）' }] },
@@ -190,14 +180,6 @@ export function handleMockRequest(request: { id: number; method: string; params?
 
     case 'hosts.save':
       return { ok: true, message: 'hosts 已保存（浏览器模拟）' }
-
-    case 'image.convert':
-      return {
-        ok: true,
-        successCount: 1,
-        totalCount: 1,
-        results: [{ input: 'C:\\demo\\a.png', output: 'C:\\demo\\a.jpg', success: true, error: null }],
-      }
 
     case 'filetools.scan':
       emitMockEvent('filetools.scan.done', {
@@ -661,7 +643,7 @@ function item(
 
 function mockCatalog() {
   return {
-    toolCount: 16,
+    toolCount: 14,
     generatedAt: new Date().toISOString(),
     groups: [
       {
@@ -669,12 +651,6 @@ function mockCatalog() {
         title: '实用工具',
         inMenu: true,
         categories: [
-          {
-            name: '文件与图像',
-            items: [
-              item('color', '颜色工具', '文件与图像', 'HEX / RGB / HSL 互转', '#DB2777', 'tool'),
-            ],
-          },
           {
             name: '监控',
             items: [

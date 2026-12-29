@@ -4,6 +4,23 @@
 
 格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [2.3.39] - 2026-12-29
+
+### Changed
+- 移除 WPF，宿主改为纯 .NET + WebView2：`DevEnv.csproj` 只保留 `UseWindowsForms` 并由 `RemoveWebView2WpfReference` 移除 WebView2 包自带的 Wpf 程序集引用；删除 `App.xaml`、`Themes/*.xaml`、`Controls/`、`Converters/`、`Views/`、`Windows/HostsEditWindow`、SigXor 各窗口 XAML 与 `scripts/theme-sigxor-xaml*.ps1`；`App.xaml.cs` 重写为 `HostApplication : ApplicationContext`（消息循环、托盘、热键 `HWND_MESSAGE` 消息窗口、单实例、探针分发、`HostApplication.Current`），新增 `UiDispatcher` 统一 UI 线程调度；`WebShellWindow` 改为 WinForms `Form` + WebView2 WinForms 控件（系统标题栏、屏幕外预热、`WS_EX_TOOLWINDOW` 隐藏任务栏、失败面板改为原生控件）；SigXor 选区窗 / 预览取色窗 / 工具条 / OCR 结果窗 / 更新窗改用 WinForms + GDI+ 自绘与 `System.Drawing.Bitmap` 截图，`WpfScreenService` 改名 `ScreenService`；Hosts 编辑器改用 WinForms `HostsEditForm`（顶部工具栏 + 校验状态栏）；`ThemeManager` 只保留 DarkMode 状态与 `theme.changed` 事件；`--sigxor-theme-smoke` 改为校验主题状态与事件；文档同步更新
+- 图像格式转换独立为单独项目 SigConvert（`..\SigConvert`，显示名「燧岚格式转换」，纯 .NET + WebView2）：DevEnv 移除顶部菜单与工具目录的「图像格式转换器」入口（实用工具 14 项，工具总数 14 项）、`#/tools/image` 路由与 `ImageToolPage.vue`、`image.convert` bridge 接口与 `ImageConvertResult` / `ImageConvertBatch` / mock 类型，`MigratedToolRoutes` 与 `MigratedSystemToolRoutes` 移除映射，`WebShellProbe` 去掉图像工具页检查
+
+### Removed
+- 移除 DevEnv 内置图像格式转换：删除 `DevEnv.Core/LavaEnv/Services/ImageConversionService.cs`，`UtilityService` 移除 `ConvertImagesAsync`，`MiscModels` 移除 `ImageConvertResult` 与 `ImageConvertBatch`，`WindowsToolRunner` 与 `ShortcutService` 移除 `image_converter` 入口；`DevEnv.Core.csproj` 移除 `Magick.NET-Q8-AnyCPU` 依赖；文档同步更新
+
+## [2.3.38] - 2026-12-29
+
+### Changed
+- 颜色工具迁移到 sigxor.top：DevEnv 移除顶部菜单与工具目录的「颜色工具」入口（实用工具 15 项，工具总数 15 项）、`#/tools/color` 路由与 `ColorToolPage.vue`、`color.convert` bridge 接口与 `ColorResult` / mock 类型，`WebShellBridge` 移除 `MigratedToolRoutes` 映射
+
+### Removed
+- 移除 DevEnv 内置颜色工具：删除 `DevEnv.Core/ColorTools`（`ColorValue`、`ColorToolkit`），`ToolCatalog` 移除颜色工具定义，`WebShellProbe` 去掉颜色工具页与 `color.convert` 断言（迁移路由检查改用系统信息）；颜色转换功能已并入 sigxor.top 的 `/color` 工具（HEX / RGB / HSL / RGBA 互转、透明度调色、同色系色板与对比度检查）；文档同步更新
+
 ## [2.3.37] - 2026-12-29
 
 ### Changed

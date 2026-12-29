@@ -1,15 +1,13 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
-using System.Windows;
-using System.Windows.Interop;
-using System.Windows.Threading;
+using System.Runtime.InteropServices;
 using DevEnv.Core;
 using DevEnv.Core.ArpGuard.Services;
 using DevEnv.Core.Input;
-using DevEnv.Core.Services;
 using DevEnv.Core.LavaEnv.Services;
 using DevEnv.Core.NetworkRepair.Services;
+using DevEnv.Core.Services;
 using DevEnv.Core.Updates;
 using DevEnv.Host.Infrastructure;
 using DevEnv.Host.SigXor;
@@ -18,187 +16,177 @@ using DevEnv.Host.Themes;
 using DevEnv.Host.WebShell;
 using DevEnv.Host.Windows;
 using Forms = System.Windows.Forms;
-using WpfClipboard = System.Windows.Clipboard;
 
 namespace DevEnv.Host;
 
 /// <summary>
-/// 应用入口：托盘与全局热键都在这里装配。
-/// 关闭主窗只是隐藏（进托盘），只有显式退出或 Velopack 更新才真正 Shutdown。
+/// WinForms 宿主消息循环：探针分发、托盘、全局热键、单实例与 SigXor 装配。
+/// 关闭主窗只是隐藏（进托盘），只有显式退出或自更新才真正结束进程。
+/// 主界面是 <see cref="WebShellWindow"/>（单个 WebView2 承载 Vue SPA），不再依赖 WPF。
 /// </summary>
-public partial class App : System.Windows.Application
+public partial class HostApplication : Forms.ApplicationContext
 {
-    /// <summary>仅用于 RegisterHotKey 的消息窗口，不承载任何功能页面。</summary>
-    private HwndSource? _hotkeySource;
+    private const int HwndMessage = -3;
 
+    /// <summary>进程内唯一的宿主实例；bridge 通过它读取 SigXor 模块。</summary>
+    public static HostApplication? Current { get; private set; }
+
+    /// <summary>仅用于 RegisterHotKey 的消息窗口，不承载任何功能页面。</summary>
+    private MessageWindow? _hotkeyHost;
     private TrayIconHost? _tray;
     private GlobalHotkeys? _hotkeys;
-    private HwndSourceHook? _hotkeyHook;
     private SigXorHost? _sigXor;
     private bool _exiting;
+    private bool _idleScheduled;
 
     /// <summary>WebUI bridge 读取 SigXor 设置 / 服务状态用的模块入口。</summary>
     internal SigXorHost? SigXorModule => _sigXor;
 
-    protected override void OnStartup(StartupEventArgs e)
+    public HostApplication(string[] args)
     {
-        base.OnStartup(e);
-        StartupTrace.Mark("App.OnStartup");
+        Current = this;
 
-        DispatcherUnhandledException += OnUnhandledException;
-        // 后台线程异常不走 Dispatcher，之前会静默结束进程，这里也落盘一份。
-        AppDomain.CurrentDomain.UnhandledException += (_, args) =>
-            WriteCrashLog(args.ExceptionObject as Exception, "AppDomain");
-        TaskScheduler.UnobservedTaskException += (_, args) =>
+        Forms.Application.ThreadException += OnThreadException;
+        // 后台线程异常不走消息循环，这里也落盘一份。
+        AppDomain.CurrentDomain.UnhandledException += (_, e) =>
+            WriteCrashLog(e.ExceptionObject as Exception, "AppDomain");
+        TaskScheduler.UnobservedTaskException += (_, e) =>
         {
-            WriteCrashLog(args.Exception, "Task");
-            args.SetObserved();
+            WriteCrashLog(e.Exception, "Task");
+            e.SetObserved();
         };
 
         // SigXor 模块自检探针：独立进程跑完检查即退出，不建窗口。
-        // 用法见 SigXorDiagnostics 的说明。
-        int checkIndex = Array.FindIndex(e.Args, a =>
-            string.Equals(a, SigXorDiagnostics.Argument, StringComparison.OrdinalIgnoreCase));
+        int checkIndex = IndexOfArg(args, SigXorDiagnostics.Argument);
         if (checkIndex >= 0)
         {
-            string report = checkIndex + 1 < e.Args.Length ? e.Args[checkIndex + 1] : "";
-            RunSigXorDiagnosticsAsync(report);
+            string reportPath = NextArg(args, checkIndex);
+            RunSigXorDiagnostics(reportPath);
             return;
         }
 
-        int smokeIndex = Array.FindIndex(e.Args, a =>
-            string.Equals(a, SigXorSmokeProbe.Argument, StringComparison.OrdinalIgnoreCase));
+        int smokeIndex = IndexOfArg(args, SigXorSmokeProbe.Argument);
         if (smokeIndex >= 0)
         {
-            string report = smokeIndex + 1 < e.Args.Length ? e.Args[smokeIndex + 1] : "";
-            Shutdown(SigXorSmokeProbe.Run(
-                string.IsNullOrWhiteSpace(report) ? [] : [report]));
+            string reportPath = NextArg(args, smokeIndex);
+            Finish(SigXorSmokeProbe.Run(
+                string.IsNullOrWhiteSpace(reportPath) ? [] : [reportPath]));
             return;
         }
 
-        int themeIndex = Array.FindIndex(e.Args, a =>
-            string.Equals(a, SigXorThemeProbe.Argument, StringComparison.OrdinalIgnoreCase));
+        int themeIndex = IndexOfArg(args, SigXorThemeProbe.Argument);
         if (themeIndex >= 0)
         {
-            string report = themeIndex + 1 < e.Args.Length ? e.Args[themeIndex + 1] : "";
-            Shutdown(SigXorThemeProbe.Run(
-                string.IsNullOrWhiteSpace(report) ? [] : [report]));
+            string reportPath = NextArg(args, themeIndex);
+            Finish(SigXorThemeProbe.Run(
+                string.IsNullOrWhiteSpace(reportPath) ? [] : [reportPath]));
             return;
         }
 
-        // 合并后的设置对话框探针已随旧 WPF 设置窗删除。
-        // Vue 壳的窗口 / 设置 / 工具页检查统一走 --webui-check / --webui-full-check。
-
-        // 断网修复与 ARP 防护的原生工具窗已迁移到 SPA，功能检查统一由 --webui-full-check 覆盖。
-
         // Vue 单页壳自检：窗口 / Bridge / 菜单 / 设置 / 主题 / RPC 往返
-        int webUiCheckIndex = Array.FindIndex(e.Args, a =>
-            string.Equals(a, WebShellProbe.Argument, StringComparison.OrdinalIgnoreCase));
+        int webUiCheckIndex = IndexOfArg(args, WebShellProbe.Argument);
         if (webUiCheckIndex >= 0)
         {
-            string report = webUiCheckIndex + 1 < e.Args.Length ? e.Args[webUiCheckIndex + 1] : "";
-            RunWebShellProbeAsync(report);
+            RunWebShellProbeAsync(NextArg(args, webUiCheckIndex));
             return;
         }
 
         // Vue 壳完整自检：额外初始化 SigXor，验证真实设置与服务状态
-        int webUiFullCheckIndex = Array.FindIndex(e.Args, a =>
-            string.Equals(a, WebShellProbe.FullArgument, StringComparison.OrdinalIgnoreCase));
+        int webUiFullCheckIndex = IndexOfArg(args, WebShellProbe.FullArgument);
         if (webUiFullCheckIndex >= 0)
         {
-            string report = webUiFullCheckIndex + 1 < e.Args.Length ? e.Args[webUiFullCheckIndex + 1] : "";
-            RunWebShellFullProbeAsync(report);
+            RunWebShellFullProbeAsync(NextArg(args, webUiFullCheckIndex));
             return;
         }
 
-        // 旧 WPF 界面探针已随界面删除；保留参数兼容，避免旧脚本误启动主界面。
+        // 旧界面探针已随界面删除；保留参数兼容，避免旧脚本误启动主界面。
         string[] retiredProbes =
         [
             "--shortcuts-check", "--windows-check", "--settings-check",
             "--network-repair-check", "--arp-guard-check",
         ];
         int retiredIndex = Array.FindIndex(
-            e.Args, a => retiredProbes.Contains(a, StringComparer.OrdinalIgnoreCase));
+            args, a => retiredProbes.Contains(a, StringComparer.OrdinalIgnoreCase));
         if (retiredIndex >= 0)
         {
-            string report = retiredIndex + 1 < e.Args.Length ? e.Args[retiredIndex + 1] : "";
+            string report = NextArg(args, retiredIndex);
             if (!string.IsNullOrWhiteSpace(report) && !report.StartsWith("--", StringComparison.Ordinal))
             {
                 try
                 {
-                    File.WriteAllText(report, "该探针已随旧 WPF 界面删除，请使用 --webui-full-check。");
+                    File.WriteAllText(report, "该探针已随旧界面删除，请使用 --webui-full-check。");
                 }
                 catch
                 {
                     // 报告写不出去时仍正常退出
                 }
             }
-            Shutdown(0);
+            Finish(0);
             return;
         }
 
         // 右键菜单管理提权子进程：执行完立即退出（绕过单实例）
-        var applyIndex = Array.FindIndex(e.Args, a =>
-            string.Equals(a, ContextMenuService.ElevatedArgument, StringComparison.OrdinalIgnoreCase));
-        if (applyIndex >= 0 && applyIndex + 1 < e.Args.Length)
+        var applyIndex = IndexOfArg(args, ContextMenuService.ElevatedArgument);
+        if (applyIndex >= 0 && applyIndex + 1 < args.Length)
         {
-            ContextMenuService.ExecuteElevatedRequest(e.Args[applyIndex + 1]);
-            Shutdown();
+            ContextMenuService.ExecuteElevatedRequest(args[applyIndex + 1]);
+            Finish(0);
             return;
         }
 
         // 断网修复提权子进程：执行修复步骤、回写结果后退出（绕过单实例）
-        var netRepairIndex = Array.FindIndex(e.Args, a =>
-            string.Equals(a, NetworkRepairElevation.Argument, StringComparison.OrdinalIgnoreCase));
-        if (netRepairIndex >= 0 && netRepairIndex + 1 < e.Args.Length)
+        var netRepairIndex = IndexOfArg(args, NetworkRepairElevation.Argument);
+        if (netRepairIndex >= 0 && netRepairIndex + 1 < args.Length)
         {
-            Environment.ExitCode = NetworkRepairElevation.ExecuteElevatedRequest(e.Args[netRepairIndex + 1]);
-            Shutdown();
+            Finish(NetworkRepairElevation.ExecuteElevatedRequest(args[netRepairIndex + 1]));
             return;
         }
 
         // ARP 防护提权子进程：写 / 删静态 ARP 条目后退出（绕过单实例）
-        var arpGuardIndex = Array.FindIndex(e.Args, a =>
-            string.Equals(a, ArpGuardService.ElevatedArgument, StringComparison.OrdinalIgnoreCase));
-        if (arpGuardIndex >= 0 && arpGuardIndex + 1 < e.Args.Length)
+        var arpGuardIndex = IndexOfArg(args, ArpGuardService.ElevatedArgument);
+        if (arpGuardIndex >= 0 && arpGuardIndex + 1 < args.Length)
         {
-            Environment.ExitCode = ArpGuardService.ExecuteElevatedRequest(e.Args[arpGuardIndex + 1]);
-            Shutdown();
+            Finish(ArpGuardService.ExecuteElevatedRequest(args[arpGuardIndex + 1]));
             return;
         }
 
         // 管理员编辑 Hosts：绕过单实例，独立小窗。
         // 直接以普通权限运行 --edit-hosts 时先自我提权，保证编辑器启动即具备写权限。
-        if (e.Args.Any(a => string.Equals(a, ElevationHelper.EditHostsArgument, StringComparison.OrdinalIgnoreCase)))
+        if (args.Any(a => string.Equals(a, ElevationHelper.EditHostsArgument, StringComparison.OrdinalIgnoreCase)))
         {
             if (!ElevationHelper.IsAdministrator())
             {
                 if (!ElevationHelper.TryRunElevated(ElevationHelper.EditHostsArgument))
                 {
-                    System.Windows.MessageBox.Show(
+                    Forms.MessageBox.Show(
                         "Hosts 文件编辑器需要管理员权限，已取消提权，编辑器不会打开。",
                         "需要管理员权限",
-                        MessageBoxButton.OK,
-                        MessageBoxImage.Warning);
+                        Forms.MessageBoxButtons.OK,
+                        Forms.MessageBoxIcon.Warning);
                 }
-                Shutdown();
+                Finish(0);
                 return;
             }
 
-            var hostsWindow = new HostsEditWindow();
-            hostsWindow.Closed += (_, _) => Shutdown();
-            CursorScreen.Center(hostsWindow);
-            hostsWindow.Show();
+            var hostsForm = new HostsEditForm();
+            hostsForm.FormClosed += (_, _) => ExitThread();
+            CursorScreen.Center(hostsForm);
+            hostsForm.Show();
             return;
         }
 
         // 单实例只约束正式实例；开发模式（make run）不抢互斥锁，可与正式版并存
         if (!DevMode.IsEnabled && !SingleInstance.TryStartAsPrimary())
         {
-            Shutdown();
+            Finish(0);
             return;
         }
 
+        StartHost();
+    }
+
+    private void StartHost()
+    {
         CoreServices.Initialize();
         StartupTrace.Mark("CoreServices.Initialize");
         AutostartHelper.MigrateLegacyNames();
@@ -206,7 +194,6 @@ public partial class App : System.Windows.Application
         WireHostCallbacks();
         StartupTrace.Mark("theme + host callbacks");
 
-        // 2.0 起只有 Vue 单页壳：--legacy-shell / DEVENV_SHELL=legacy 不再回退。
         WebShellHost.Enable();
         StartupTrace.Mark("webui mode");
 
@@ -214,13 +201,10 @@ public partial class App : System.Windows.Application
         CoreServices.ArpGuard.StartIfAutoStart();
         StartupTrace.Mark("ARP guard");
 
-        // 启动时不显示任何窗口，只驻留托盘。主窗口 = 启动器（预热后挂到
-        // Application.MainWindow）；热键挂在专用隐藏 HWND 上，功能页一律走工具窗。
-        // 开发模式不参与单实例，也不监听正式实例的唤醒事件；
-        // 没有正式实例在运行时照常注册全局热键，否则 make run 调试时截图键 /
-        // 快捷键全部无反应。与正式版并存时跳过注册。
+        // 启动时不显示任何窗口，只驻留托盘。主窗口在首个空闲时预热并显示；
+        // 热键挂在专用隐藏 HWND 上。
         if (!DevMode.IsEnabled)
-            SingleInstance.StartActivateListener(Dispatcher, ShowMainWindow);
+            SingleInstance.StartActivateListener(ShowMainWindow);
         if (DevMode.ShouldRegisterHotkeys())
         {
             EnsureHotkeyHost();
@@ -229,37 +213,43 @@ public partial class App : System.Windows.Application
 
         _tray = new TrayIconHost("燧岚工具箱", LoadAppIcon());
         StartupTrace.Mark("tray icon");
-        // 托盘事件在 WinForms 消息循环里触发，统一经 Dispatcher 回 UI 线程
-        // 单击托盘 / 「显示主窗口」= 打开启动器（主窗口）
-        _tray.MainWindowRequested += () => Dispatcher.InvokeAsync(ShowMainWindow);
+        // 单击托盘 / 「显示主窗口」= 打开主窗口
+        _tray.MainWindowRequested += () => UiDispatcher.Post(ShowMainWindow);
         _tray.ExitRequested += ExitApp;
 
         // SigXor 模块：区域截图 OCR 取色
-        _sigXor = new SigXorHost(Dispatcher);
-        _sigXor.NotificationRequested += (title, message) =>
-            Dispatcher.BeginInvoke(new Action(() => _tray?.ShowBalloon(message, Forms.ToolTipIcon.Info)));
+        _sigXor = new SigXorHost();
+        _sigXor.NotificationRequested += (_, message) =>
+            UiDispatcher.Post(() => _tray?.ShowBalloon(message, Forms.ToolTipIcon.Info));
         _sigXor.Initialize();
         StartupTrace.Mark("SigXor.Initialize");
 
-        _tray.ScreenshotRequested += () => Dispatcher.InvokeAsync(() => _sigXor?.StartCapture());
+        _tray.ScreenshotRequested += () => UiDispatcher.Post(() => _sigXor?.StartCapture());
 
-        // 启动时带调试路由（DEVENV_START_PAGE）就只打开目标页 / 工具窗，不再额外弹主界面
         var startPage = Environment.GetEnvironmentVariable("DEVENV_START_PAGE");
 
-        // 启动后在后台空闲时把主窗口准备好（屏幕外完成布局与首帧渲染），
+        // 启动后的首个空闲时刻预热主窗口（屏幕外完成布局与首帧渲染），
         // 之后托盘 / Ctrl+Alt+D 唤起时只是把窗口摆出来，不再临时创建、不会闪。
-        // 放到 ApplicationIdle 是为了不拖慢启动本身。预热完成后直接显示主界面。
-        Dispatcher.BeginInvoke(
-            new Action(() => _ = PrewarmAndOpenWebShellAsync(startPage)),
-            System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        Forms.Application.Idle += OnFirstIdle;
+        _pendingStartPage = startPage;
+
+        StartupTrace.Mark("startup complete");
+    }
+
+    private string? _pendingStartPage;
+
+    private void OnFirstIdle(object? sender, EventArgs e)
+    {
+        if (_idleScheduled)
+            return;
+        _idleScheduled = true;
+        Forms.Application.Idle -= OnFirstIdle;
+
+        _ = PrewarmAndOpenWebShellAsync(_pendingStartPage);
 
         // 开始菜单同时保留「燧岚工具箱」与「DevEnv」两个入口，
         // 按显示名或程序名搜索都能命中；调试运行（dotnet.exe）会自动跳过。
-        Dispatcher.BeginInvoke(
-            new Action(() => CoreServices.StartMenu.EnsureSelfShortcuts("燧岚工具箱")),
-            System.Windows.Threading.DispatcherPriority.ApplicationIdle);
-
-        StartupTrace.Mark("startup complete");
+        try { CoreServices.StartMenu.EnsureSelfShortcuts("燧岚工具箱"); } catch { /* 后台同步失败不影响启动 */ }
     }
 
     /// <summary>
@@ -314,7 +304,7 @@ public partial class App : System.Windows.Application
 
     /// <summary>
     /// 更新器重启后的收尾：新版启动成功时写 <c>.update_ok</c> 让看门狗确认，并提示更新/回滚结果。
-    /// 普通启动则清掉上次残留的标记。Vue 模式要等 SPA 握手成功后才调用。
+    /// 普通启动则清掉上次残留的标记。
     /// </summary>
     private void CompleteStartupForUpdate()
     {
@@ -350,22 +340,22 @@ public partial class App : System.Windows.Application
         }
     }
 
-    /// <summary>打开设置对话框的指定页签（核心层提示 / 托盘 / 系统工具入口共用）。</summary>
-    private void OpenSigXorSettingsTab(SettingsSection section)
+    #region 全局异常与探针
+
+    private static int IndexOfArg(string[] args, string name) =>
+        Array.FindIndex(args, a => string.Equals(a, name, StringComparison.OrdinalIgnoreCase));
+
+    private static string NextArg(string[] args, int index) =>
+        index + 1 < args.Length ? args[index + 1] : "";
+
+    /// <summary>结束消息循环并以指定退出码结束进程（探针 / 早期退出路径）。</summary>
+    private void Finish(int exitCode)
     {
-        string tab = section switch
-        {
-            SettingsSection.Hotkeys => "hotkeys",
-            SettingsSection.Service => "service",
-            _ => "general",
-        };
-        WebShellHost.Open("/settings?tab=" + tab);
+        try { ExitThread(); } catch { /* 消息循环尚未启动 */ }
+        Environment.Exit(exitCode);
     }
 
-    #region 全局异常
-
-    /// <summary>SigXor 全量自检入口：跑完写报告文件再退出进程。</summary>
-    private void RunSigXorDiagnosticsAsync(string reportPath)
+    private void RunSigXorDiagnostics(string reportPath)
     {
         int exitCode = 1;
         try
@@ -378,7 +368,7 @@ public partial class App : System.Windows.Application
             try { File.WriteAllText(reportPath, $"FATAL {ex}"); } catch { }
         }
 
-        Shutdown(exitCode);
+        Finish(exitCode);
     }
 
     /// <summary>Vue 壳自检：初始化 Core 后跑窗口 / Bridge / 路由 / 主题检查，写完报告退出。</summary>
@@ -406,9 +396,7 @@ public partial class App : System.Windows.Application
             }
         }
 
-        Shutdown(exitCode);
-        // WebView2 子进程偶尔会让 Application.Run 返回非预期退出码；探针必须可靠返回结果。
-        Environment.Exit(exitCode);
+        Finish(exitCode);
     }
 
     /// <summary>Vue 壳完整自检：初始化 SigXor 后验证真实设置、服务状态与 WebView2。</summary>
@@ -425,7 +413,7 @@ public partial class App : System.Windows.Application
 
             // 允许 SendInput 注入按键，完整自检用它验证快捷键录制
             Environment.SetEnvironmentVariable("DEVENV_ALLOW_INJECTED_HOTKEYS", "1");
-            sigXor = new SigXorHost(Dispatcher);
+            sigXor = new SigXorHost();
             _sigXor = sigXor;
             sigXor.Initialize(silent: true);
 
@@ -452,16 +440,12 @@ public partial class App : System.Windows.Application
                 _sigXor = null;
         }
 
-        Shutdown(exitCode);
-        Environment.Exit(exitCode);
+        Finish(exitCode);
     }
 
-    /// <summary>未处理异常落盘到 文档\FNSoftware\DevEnv\AppData\crash.log：桌面程序崩了用户看不到控制台。</summary>
-    private void OnUnhandledException(object sender, System.Windows.Threading.DispatcherUnhandledExceptionEventArgs e)
-    {
-        WriteCrashLog(e.Exception, "Dispatcher");
-        e.Handled = true;
-    }
+    /// <summary>UI 线程未处理异常落盘到 文档\FNSoftware\DevEnv\AppData\crash.log。</summary>
+    private static void OnThreadException(object sender, System.Threading.ThreadExceptionEventArgs e) =>
+        WriteCrashLog(e.Exception, "UI");
 
     private static void WriteCrashLog(Exception? exception, string source)
     {
@@ -484,23 +468,19 @@ public partial class App : System.Windows.Application
     #region 主窗与托盘
 
     /// <summary>
-    /// 创建仅用于 RegisterHotKey 的消息窗口（HWND_MESSAGE）。
-    /// 用 HwndSource 而不是隐藏的 WPF Window：注册热键只需要一个 HWND，
-    /// 省掉窗口模板 / 布局 / 合成器初始化，启动更快且不占窗口资源。
+    /// 创建仅用于 RegisterHotKey 的消息窗口（HWND_MESSAGE），
+    /// 省掉展示窗体 / 布局，启动更快且不占窗口资源。
     /// </summary>
     private void EnsureHotkeyHost()
     {
-        if (_hotkeySource is not null)
+        if (_hotkeyHost is not null)
             return;
 
-        _hotkeySource = new HwndSource(new HwndSourceParameters("DevEnvHotkeyHost")
+        _hotkeyHost = new MessageWindow("DevEnvHotkeyHost", (msg, wParam) =>
         {
-            ParentWindow = new IntPtr(-3), // HWND_MESSAGE
-            WindowStyle = 0,
-            Width = 0,
-            Height = 0,
+            _hotkeys?.HandleMessage(msg, wParam);
         });
-        EnsureHotkeys(_hotkeySource);
+        EnsureHotkeys(_hotkeyHost.Handle);
     }
 
     /// <summary>托盘「显示主窗口」/ 单击托盘 / Ctrl+Alt+D / 二次启动：打开产品主窗口。</summary>
@@ -535,24 +515,22 @@ public partial class App : System.Windows.Application
                 _tray = null;
             }
 
-            if (_hotkeyHook is not null && _hotkeySource is not null)
-                _hotkeySource.RemoveHook(_hotkeyHook);
-            _hotkeyHook = null;
             _hotkeys?.Dispose();
             _hotkeys = null;
-            try { _hotkeySource?.Dispose(); } catch { /* 已在退出路径 */ }
-            _hotkeySource = null;
+            try { _hotkeyHost?.Dispose(); } catch { /* 已在退出路径 */ }
+            _hotkeyHost = null;
 
             WebShellHost.Close();
-            try { _sigXor?.Dispose(); } catch { /* 已在退出路径 */ }        }
+            try { _sigXor?.Dispose(); } catch { /* 已在退出路径 */ }
+        }
         catch (Exception ex)
         {
             WriteCrashLog(ex, "ExitApp");
         }
         finally
         {
-            try { Shutdown(); } catch { /* 已在退出路径 */ }
-            // 个别 COM / 浏览器子进程会让 WPF 清理滞留；更新器和用户都要求进程确实退出。
+            try { ExitThread(); } catch { /* 消息循环尚未启动 */ }
+            // 个别 COM / 浏览器子进程会让清理滞留；更新器和用户都要求进程确实退出。
             Environment.Exit(0);
         }
     }
@@ -580,9 +558,8 @@ public partial class App : System.Windows.Application
 
     #region 全局热键
 
-    private void EnsureHotkeys(HwndSource source)
+    private void EnsureHotkeys(IntPtr hwnd)
     {
-        var hwnd = source.Handle;
         if (_hotkeys is null)
         {
             _hotkeys = new GlobalHotkeys(hwnd);
@@ -593,20 +570,10 @@ public partial class App : System.Windows.Application
             _hotkeys.Rebind(hwnd);
         }
 
-        _hotkeyHook ??= (IntPtr _, int msg, IntPtr wParam, IntPtr _, ref bool handled) =>
-        {
-            if (_hotkeys!.HandleMessage(msg, wParam))
-                handled = true;
-            return IntPtr.Zero;
-        };
-        source.AddHook(_hotkeyHook);
-
         ApplyGlobalHotkeys();
     }
 
-    /// <summary>
-    /// 读取 data.json 并注册全局热键。录制快捷键结束后也走这里恢复注册。
-    /// </summary>
+    /// <summary>读取 data.json 并注册全局热键。录制快捷键结束后也走这里恢复注册。</summary>
     private void ApplyGlobalHotkeys(bool notify = true)
     {
         string show = "Ctrl+Alt+D";
@@ -630,9 +597,9 @@ public partial class App : System.Windows.Application
 
     private void ShowHotkeyFailure(string hotkey, string action)
     {
-        Dispatcher.BeginInvoke(new Action(() =>
+        UiDispatcher.Post(() =>
             _tray?.ShowBalloon($"快捷键 {hotkey}（{action}）注册失败，可能已被其它程序占用或格式无效。",
-                Forms.ToolTipIcon.Warning)));
+                Forms.ToolTipIcon.Warning));
     }
 
     /// <summary>录制快捷键期间挂起全局热键；结束后恢复。</summary>
@@ -650,10 +617,10 @@ public partial class App : System.Windows.Application
             ApplyGlobalHotkeys(notify: false);
         }
 
-        if (Dispatcher.CheckAccess())
+        if (UiDispatcher.CheckAccess())
             Apply();
         else
-            Dispatcher.BeginInvoke(new Action(Apply));
+            UiDispatcher.Post(Apply);
     }
 
     #endregion
@@ -663,25 +630,25 @@ public partial class App : System.Windows.Application
     private void WireHostCallbacks()
     {
         HostCallbacks.OnTrayIconChanged += visible =>
-            Dispatcher.BeginInvoke(new Action(() =>
+            UiDispatcher.Post(() =>
             {
                 if (_tray is not null)
                     _tray.Visible = visible;
-            }));
+            });
         HostCallbacks.OnGlobalHotkeysChanged += () =>
-            Dispatcher.BeginInvoke(new Action(() => ApplyGlobalHotkeys()));
+            UiDispatcher.Post(() => ApplyGlobalHotkeys());
         HotkeyCaptureState.Changed += OnHotkeyCaptureChanged;
-        HostCallbacks.OnExitApp += () => Dispatcher.BeginInvoke(ExitApp);
+        HostCallbacks.OnExitApp += () => UiDispatcher.Post(ExitApp);
         // 更新时也要走完整的退出路径：先释放托盘 / 钩子 / 窗口，更新器才能拿到 exe 锁。
-        HostCallbacks.OnBeforeExitForUpdate += () => Dispatcher.BeginInvoke(ExitApp);
+        HostCallbacks.OnBeforeExitForUpdate += () => UiDispatcher.Post(ExitApp);
         HostCallbacks.SetClipboardText += text =>
-            Dispatcher.BeginInvoke(new Action(() =>
+            UiDispatcher.Post(() =>
             {
-                try { WpfClipboard.SetText(text); } catch { /* 被占用 */ }
-            }));
-        HostCallbacks.RestartElevated += asAdmin => Dispatcher.BeginInvoke(new Action(() => RestartProcess(asAdmin)));
-        HostCallbacks.OnArpThreatDetected += item => Dispatcher.BeginInvoke(new Action(() =>
-            _tray?.ShowBalloon($"ARP 防护：{item.Message}", Forms.ToolTipIcon.Warning)));
+                try { Forms.Clipboard.SetText(text); } catch { /* 被占用 */ }
+            });
+        HostCallbacks.RestartElevated += asAdmin => UiDispatcher.Post(() => RestartProcess(asAdmin));
+        HostCallbacks.OnArpThreatDetected += item => UiDispatcher.Post(() =>
+            _tray?.ShowBalloon($"ARP 防护：{item.Message}", Forms.ToolTipIcon.Warning));
         HostCallbacks.PickExecutable = () =>
         {
             using var dlg = new Forms.OpenFileDialog { Filter = "可执行文件 (*.exe)|*.exe", Multiselect = false };
@@ -710,24 +677,35 @@ public partial class App : System.Windows.Application
             };
             return dlg.ShowDialog() == Forms.DialogResult.OK ? dlg.FileName : null;
         };
-        HostCallbacks.OnActivateTab += tab => Dispatcher.BeginInvoke(new Action(() =>
+        HostCallbacks.OnActivateTab += tab => UiDispatcher.Post(() =>
         {
             var tool = tab?.StartsWith("tools/", StringComparison.OrdinalIgnoreCase) == true
                 ? tab["tools/".Length..]
                 : tab;
             OpenFeatureOrLauncher(tool);
-        }));
-        HostCallbacks.OnShowMainWindow += () => Dispatcher.BeginInvoke(new Action(ShowMainWindow));
+        });
+        HostCallbacks.OnShowMainWindow += () => UiDispatcher.Post(ShowMainWindow);
         // 兼容旧回调：开发环境与熔岩环境已并入主窗口，监控仍打开对应独立工具
         HostCallbacks.OnShowDevelopmentWindow += () =>
-            Dispatcher.BeginInvoke(new Action(() => OpenFeatureOrLauncher("devenv")));
+            UiDispatcher.Post(() => OpenFeatureOrLauncher("devenv"));
         HostCallbacks.OnShowMonitorWindow += () =>
-            Dispatcher.BeginInvoke(new Action(() => OpenFeatureOrLauncher("network")));
+            UiDispatcher.Post(() => OpenFeatureOrLauncher("network"));
 
         // SigXor 模块接线：核心层与工具目录通过 HostCallbacks 触发模块能力
-        HostCallbacks.OnOpenScreenshot += () => Dispatcher.BeginInvoke(new Action(() => _sigXor?.StartCapture()));
-        HostCallbacks.OnOpenSigXorSettings += section => Dispatcher.BeginInvoke(new Action(() => OpenSigXorSettingsTab(section)));
-        HostCallbacks.OnOpenSigXorUpdate += () => Dispatcher.BeginInvoke(new Action(() => _sigXor?.OpenUpdateWindow()));
+        HostCallbacks.OnOpenScreenshot += () => UiDispatcher.Post(() => _sigXor?.StartCapture());
+        HostCallbacks.OnOpenSigXorSettings += section => UiDispatcher.Post(() => OpenSigXorSettingsTab(section));
+        HostCallbacks.OnOpenSigXorUpdate += () => UiDispatcher.Post(() => _sigXor?.OpenUpdateWindow());
+    }
+
+    private void OpenSigXorSettingsTab(SettingsSection section)
+    {
+        string tab = section switch
+        {
+            SettingsSection.Hotkeys => "hotkeys",
+            SettingsSection.Service => "service",
+            _ => "general",
+        };
+        WebShellHost.Open("/settings?tab=" + tab);
     }
 
     private static void RestartProcess(bool asAdmin)
@@ -779,7 +757,7 @@ public partial class App : System.Windows.Application
                 });
             }
 
-            if (System.Windows.Application.Current is App running)
+            if (Current is HostApplication running)
                 running.ExitApp();
         }
         catch (Win32Exception)
@@ -788,9 +766,46 @@ public partial class App : System.Windows.Application
         }
         catch (Exception ex)
         {
-            System.Windows.MessageBox.Show($"无法重启: {ex.Message}", "燧岚工具箱", MessageBoxButton.OK, MessageBoxImage.Warning);
+            Forms.MessageBox.Show(
+                $"无法重启: {ex.Message}", "燧岚工具箱",
+                Forms.MessageBoxButtons.OK, Forms.MessageBoxIcon.Warning);
         }
     }
 
     #endregion
+
+    /// <summary>仅用于 RegisterHotKey 的 HWND_MESSAGE 窗口。</summary>
+    private sealed class MessageWindow : NativeWindow, IDisposable
+    {
+        private readonly Action<int, IntPtr> _onMessage;
+
+        public MessageWindow(string caption, Action<int, IntPtr> onMessage)
+        {
+            _onMessage = onMessage;
+            var parameters = new CreateParams
+            {
+                Caption = caption,
+                Parent = new IntPtr(HwndMessage),
+                Style = 0,
+                ExStyle = 0,
+                X = 0,
+                Y = 0,
+                Width = 0,
+                Height = 0,
+            };
+            CreateHandle(parameters);
+        }
+
+        protected override void WndProc(ref Message m)
+        {
+            _onMessage(m.Msg, m.WParam);
+            base.WndProc(ref m);
+        }
+
+        public void Dispose()
+        {
+            if (Handle != IntPtr.Zero)
+                DestroyHandle();
+        }
+    }
 }

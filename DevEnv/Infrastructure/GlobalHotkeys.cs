@@ -5,7 +5,7 @@ namespace DevEnv.Host.Infrastructure;
 
 /// <summary>
 /// 全局热键：显示窗口。组合键来自 data.json，可在「设置 → 快捷键」修改。
-/// 纯 P/Invoke，与 UI 框架无关；WPF 下由 <c>HwndSource.AddHook</c> 接管 <c>WM_HOTKEY</c>。
+/// 纯 P/Invoke，与 UI 框架无关；宿主用 HWND_MESSAGE 隐藏窗口 + <c>NativeWindow.WndProc</c> 接管 <c>WM_HOTKEY</c>。
 /// </summary>
 internal sealed class GlobalHotkeys : IDisposable
 {

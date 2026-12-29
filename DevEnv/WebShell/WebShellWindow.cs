@@ -2,30 +2,37 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Interop;
+using DevEnv.Core;
 using DevEnv.Core.Services;
 using DevEnv.Host.Infrastructure;
 using DevEnv.Host.SigXor.Services;
-using DevEnv.Host.Themes;
 using DevEnv.Host.WebView;
 using Microsoft.Web.WebView2.Core;
-using WpfClipboard = System.Windows.Clipboard;
-using WebView2 = Microsoft.Web.WebView2.Wpf.WebView2;
+using Microsoft.Web.WebView2.WinForms;
+using Forms = System.Windows.Forms;
 
 namespace DevEnv.Host.WebShell;
 
 /// <summary>
 /// 产品主窗口（Vue 壳）：系统标题栏 + 一个 WebView2。工具窗、设置与关于都在 SPA 内路由；
-/// 截图 / OCR / 取色浮层保持原生。
+/// 截图 / OCR / 取色浮层保持原生 WinForms 窗口。
 /// </summary>
-public partial class WebShellWindow : Window
+public sealed class WebShellWindow : Forms.Form
 {
     public const string AppHost = "devenv.local";
     public const string AppOrigin = "https://devenv.local";
 
     private readonly WebView2 _browser = new();
+    private readonly Panel _browserHost = new();
+    private readonly Panel _placeholder = new();
+    private readonly Label _placeholderTitle = new();
+    private readonly Label _placeholderHint = new();
+    private readonly ProgressBar _placeholderProgress = new();
+    private readonly Panel _failurePanel = new();
+    private readonly Label _failureTitle = new();
+    private readonly Label _failureDetail = new();
+    private readonly FlowLayoutPanel _failureButtons = new();
+
     private Task? _initializeTask;
     private WebShellBridge? _bridge;
     private WebResourceServer? _resources;
@@ -35,24 +42,41 @@ public partial class WebShellWindow : Window
     private bool _allowClose;
     private bool _prewarmed;
     private bool _prewarmOffscreen;
-    private bool _prewarmShowActivated = true;
-    private bool _prewarmShowInTaskbar = true;
     private string? _pendingRoute;
     private string? _lastFailure;
 
     public WebShellWindow()
     {
-        InitializeComponent();
-        Width = LauncherGeometry.Width;
-        Height = LauncherGeometry.Height;
+        AutoScaleMode = Forms.AutoScaleMode.None;
+        Text = "燧岚工具箱";
+        StartPosition = Forms.FormStartPosition.Manual;
+        FormBorderStyle = Forms.FormBorderStyle.Sizable;
+        BackColor = System.Drawing.Color.FromArgb(0xF3, 0xF4, 0xF6);
+        DoubleBuffered = true;
+
+        Icon = LoadWindowIcon();
+        Width = (int)LauncherGeometry.Width;
+        Height = (int)LauncherGeometry.Height;
         CursorScreen.Center(this);
+        double scale = Width / LauncherGeometry.Width;
+        MinimumSize = new System.Drawing.Size(
+            CursorScreen.PhysicalSize(760, scale),
+            CursorScreen.PhysicalSize(520, scale));
 
-        _browser.Visibility = Visibility.Collapsed;
-        BrowserHost.Children.Add(_browser);
+        _browser.Dock = Forms.DockStyle.Fill;
+        _browserHost.Dock = Forms.DockStyle.Fill;
+        _browserHost.Controls.Add(_browser);
 
-        // 与旧启动器一致：可见期间监听真实 Win 键按下，先把主窗口收起，
-        // 让开始菜单正常浮出来；隐藏后立即卸载钩子。
-        IsVisibleChanged += OnIsVisibleChanged;
+        BuildPlaceholder();
+        BuildFailurePanel();
+
+        Controls.Add(_browserHost);
+        Controls.Add(_placeholder);
+        Controls.Add(_failurePanel);
+        _placeholder.BringToFront();
+        _browser.Visible = true;
+        _placeholder.Visible = true;
+        _failurePanel.Visible = false;
     }
 
     public event EventHandler? BridgeReady;
@@ -66,7 +90,10 @@ public partial class WebShellWindow : Window
     public string? LastFailure => _lastFailure;
 
     /// <summary>WebView2 控件本身是否可见（不是 CoreWebView2 surface 是否可截图）。</summary>
-    public bool IsBrowserVisible => _browser.Visibility == Visibility.Visible;
+    public bool IsBrowserVisible => _browser.Visible;
+
+    /// <summary>预热期间不抢焦点（窗口显示在屏幕外）。</summary>
+    protected override bool ShowWithoutActivation => _prewarmOffscreen;
 
     /// <summary>初始化 WebView2、映射 SPA 资源并导航。可重复调用。</summary>
     public Task InitializeAsync() => _initializeTask ??= InitializeCoreAsync();
@@ -82,35 +109,30 @@ public partial class WebShellWindow : Window
     /// <summary>
     /// 在内存里完成一次布局与首帧。屏幕外保持可见直到首次打开（<see cref="ShowAndActivate"/>），
     /// 这样 WebView2 持续推进绘制，首次显示只是把已有内容的窗口挪到屏幕内，不会先闪旧帧或白屏。
-    /// 标准标题栏窗口不支持 Opacity 透明（只有 AllowsTransparency 才生效），靠透明隐藏不可行。
     /// </summary>
     public void Prewarm()
     {
-        if (_prewarmed || IsVisible)
+        if (_prewarmed || Visible)
             return;
 
         _prewarmed = true;
-        bool showActivated = ShowActivated;
-        bool showInTaskbar = ShowInTaskbar;
+        _prewarmOffscreen = true;
         try
         {
-            ShowActivated = false;
-            ShowInTaskbar = false;
-            Left = SystemParameters.VirtualScreenLeft - Width - 200;
-            Top = SystemParameters.VirtualScreenTop - Height - 200;
+            var virtualScreen = Forms.SystemInformation.VirtualScreen;
+            Location = new System.Drawing.Point(
+                virtualScreen.Left - Width - 200,
+                virtualScreen.Top - Height - 200);
+            // 创建句柄后立刻挂 WS_EX_TOOLWINDOW：预热期间不出现在任务栏 / Alt+Tab。
+            _ = Handle;
+            WindowPlacement.SetToolWindow(Handle, true);
             Show();
-            _prewarmShowActivated = showActivated;
-            _prewarmShowInTaskbar = showInTaskbar;
-            _prewarmOffscreen = true;
-            UpdateLayout();
-            Dispatcher.Invoke(new Action(() => { }), System.Windows.Threading.DispatcherPriority.Render);
+            Update();
         }
         catch
         {
             _prewarmOffscreen = false;
-            ShowActivated = showActivated;
-            ShowInTaskbar = showInTaskbar;
-            Hide();
+            try { Hide(); } catch { /* ignore */ }
         }
     }
 
@@ -120,8 +142,8 @@ public partial class WebShellWindow : Window
             return;
 
         _prewarmOffscreen = false;
-        ShowActivated = _prewarmShowActivated;
-        ShowInTaskbar = _prewarmShowInTaskbar;
+        if (IsHandleCreated)
+            WindowPlacement.SetToolWindow(Handle, false);
         if (hide)
             Hide();
     }
@@ -130,36 +152,39 @@ public partial class WebShellWindow : Window
     {
         if (_prewarmOffscreen)
         {
-            // 预热窗口一直在屏幕外可见且内容已就绪：恢复任务栏与激活属性，挪到光标所在屏居中。
+            // 预热窗口一直在屏幕外可见且内容已就绪：恢复任务栏显示，挪到光标所在屏居中。
             EndPrewarmOffscreen(hide: false);
             CursorScreen.Center(this);
         }
-        else if (!IsVisible)
+        else if (!Visible)
         {
             CursorScreen.CenterIfHidden(this);
         }
 
-        if (WindowState == WindowState.Minimized)
-            WindowState = WindowState.Normal;
+        if (WindowState == Forms.FormWindowState.Minimized)
+            WindowState = Forms.FormWindowState.Normal;
 
         Show();
         Activate();
         try
         {
-            WindowPlacement.ForceForeground(this);
+            WindowPlacement.ForceForeground(Handle);
         }
         catch
         {
             // 抢前台失败时保持普通激活即可
         }
 
-        // WebView2 在隐藏预热后重新显示时偶尔不重绘，主动触发一次合成。
-        _ = Dispatcher.BeginInvoke(new Action(() =>
+        // WebView2 在隐藏预热后重新显示时偶尔不重绘，主动触发一次绘制。
+        if (IsHandleCreated)
         {
-            InvalidateVisual();
-            _browser.InvalidateVisual();
-            UpdateLayout();
-        }), System.Windows.Threading.DispatcherPriority.Render);
+            BeginInvoke(new Action(() =>
+            {
+                Invalidate(true);
+                _browser.Invalidate();
+                Update();
+            }));
+        }
     }
 
     /// <summary>切换 SPA 路由（#/settings 等）。桥接未就绪时先记住，ready 后再执行。</summary>
@@ -229,6 +254,12 @@ public partial class WebShellWindow : Window
                 throw;
             }
 
+            // 确保 WebView2 控件句柄已创建（WinForms 控件需要真实 HWND 才能初始化）。
+            if (!IsHandleCreated)
+                CreateHandle();
+            if (!_browser.IsHandleCreated)
+                _browser.CreateControl();
+
             CoreWebView2Environment environment = await WebView2EnvironmentFactory.GetSharedAsync()
                 .ConfigureAwait(true);
             Task ensureTask = _browser.EnsureCoreWebView2Async(environment);
@@ -255,7 +286,7 @@ public partial class WebShellWindow : Window
             _bridge = new WebShellBridge(core, this);
             _bridge.Attach();
             _ = _bridge.Ready.ContinueWith(
-                _ => Dispatcher.BeginInvoke(new Action(OnBridgeReady)),
+                _ => UiDispatcher.Post(OnBridgeReady),
                 CancellationToken.None,
                 TaskContinuationOptions.OnlyOnRanToCompletion,
                 TaskScheduler.Default);
@@ -271,9 +302,8 @@ public partial class WebShellWindow : Window
             }
 
             _initialized = true;
-            _browser.Visibility = Visibility.Visible;
-            BrowserHost.Visibility = Visibility.Visible;
-            Placeholder.Visibility = Visibility.Collapsed;
+            _placeholder.Visible = false;
+            _browser.Visible = true;
             core.Navigate(BuildUrl(_pendingRoute));
         }
         catch (Exception ex)
@@ -322,7 +352,7 @@ public partial class WebShellWindow : Window
     private void OnDocumentTitleChanged(object? sender, object e)
     {
         if (sender is CoreWebView2 core && !string.IsNullOrWhiteSpace(core.DocumentTitle))
-            Title = core.DocumentTitle;
+            Text = core.DocumentTitle;
     }
 
     private void OnNavigationCompleted(object? sender, CoreWebView2NavigationCompletedEventArgs e)
@@ -333,9 +363,9 @@ public partial class WebShellWindow : Window
             if (_lastFailure is not null)
             {
                 _lastFailure = null;
-                FailurePanel.Visibility = Visibility.Collapsed;
-                BrowserHost.Visibility = Visibility.Visible;
-                _browser.Visibility = Visibility.Visible;
+                _failurePanel.Visible = false;
+                _placeholder.Visible = false;
+                _browser.Visible = true;
             }
             return;
         }
@@ -357,23 +387,25 @@ public partial class WebShellWindow : Window
 
     private void OnProcessFailed(object? sender, CoreWebView2ProcessFailedEventArgs e)
     {
-        Dispatcher.BeginInvoke(new Action(() =>
+        UiDispatcher.Post(() =>
         {
             if (e.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited)
                 ShowFailure("Vue 界面引擎已退出", "WebView2 浏览器进程退出，请关闭后重试。");
-        }));
+        });
     }
 
-    private void OnLoaded(object sender, RoutedEventArgs e)
+    protected override void OnShown(EventArgs e)
     {
+        base.OnShown(e);
         _ = InitializeAsync();
     }
 
-    private void OnIsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
+    protected override void OnVisibleChanged(EventArgs e)
     {
-        if (IsVisible)
+        base.OnVisibleChanged(e);
+        if (Visible)
         {
-            _winKeyHook ??= new WinKeyDismissHook(Dispatcher);
+            _winKeyHook ??= new WinKeyDismissHook();
             _winKeyHook.WindowsKeyPressed -= OnWindowsKeyPressed;
             _winKeyHook.WindowsKeyPressed += OnWindowsKeyPressed;
             _winKeyHook.Install();
@@ -393,15 +425,18 @@ public partial class WebShellWindow : Window
         Hide();
     }
 
-    private void OnClosing(object? sender, CancelEventArgs e)
+    protected override void OnFormClosing(FormClosingEventArgs e)
     {
         if (_allowClose)
+        {
+            base.OnFormClosing(e);
             return;
+        }
         e.Cancel = true;
         Hide();
     }
 
-    private void OnClosed(object? sender, EventArgs e)
+    protected override void OnFormClosed(FormClosedEventArgs e)
     {
         _winKeyHook?.Dispose();
         _winKeyHook = null;
@@ -426,6 +461,8 @@ public partial class WebShellWindow : Window
             _environmentHeld = false;
             WebView2EnvironmentFactory.Release();
         }
+
+        base.OnFormClosed(e);
     }
 
     private void OnBridgeReady()
@@ -494,12 +531,13 @@ public partial class WebShellWindow : Window
         WebShellBridge.LogError(_lastFailure, "WebShellWindow");
         try
         {
-            FailureTitle.Text = title;
-            FailureDetail.Text = text;
-            FailurePanel.Visibility = Visibility.Visible;
-            _browser.Visibility = Visibility.Collapsed;
-            BrowserHost.Visibility = Visibility.Collapsed;
-            Placeholder.Visibility = Visibility.Collapsed;
+            _failureTitle.Text = title;
+            _failureDetail.Text = text;
+            _failurePanel.Visible = true;
+            _failurePanel.BringToFront();
+            _browser.Visible = false;
+            _browserHost.Visible = false;
+            _placeholder.Visible = false;
         }
         catch
         {
@@ -507,13 +545,106 @@ public partial class WebShellWindow : Window
         }
     }
 
-    private void OnHideFailureWindow(object sender, RoutedEventArgs e) => Hide();
+    private void BuildPlaceholder()
+    {
+        _placeholder.Dock = Forms.DockStyle.Fill;
+        _placeholder.BackColor = BackColor;
 
-    private void OnCopyFailure(object sender, RoutedEventArgs e)
+        _placeholderTitle.AutoSize = true;
+        _placeholderTitle.Text = "燧岚工具箱";
+        _placeholderTitle.Font = new System.Drawing.Font("Microsoft YaHei UI", 18f, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point);
+        _placeholderTitle.ForeColor = System.Drawing.Color.FromArgb(0x1B, 0x1F, 0x2A);
+
+        _placeholderHint.AutoSize = true;
+        _placeholderHint.Text = "正在启动 Vue 界面…";
+        _placeholderHint.Font = new System.Drawing.Font("Microsoft YaHei UI", 9f, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point);
+        _placeholderHint.ForeColor = System.Drawing.Color.FromArgb(0x6B, 0x72, 0x80);
+
+        _placeholderProgress.Style = Forms.ProgressBarStyle.Marquee;
+        _placeholderProgress.Width = 320;
+        _placeholderProgress.Height = 4;
+        _placeholderProgress.MarqueeAnimationSpeed = 30;
+
+        _placeholder.Controls.Add(_placeholderTitle);
+        _placeholder.Controls.Add(_placeholderHint);
+        _placeholder.Controls.Add(_placeholderProgress);
+        _placeholder.Resize += (_, _) => LayoutPlaceholder();
+        LayoutPlaceholder();
+    }
+
+    private void LayoutPlaceholder()
+    {
+        int cx = _placeholder.ClientSize.Width / 2;
+        int top = _placeholder.ClientSize.Height / 2 - 70;
+        _placeholderTitle.Location = new System.Drawing.Point(cx - _placeholderTitle.Width / 2, top);
+        _placeholderHint.Location = new System.Drawing.Point(cx - _placeholderHint.Width / 2, top + _placeholderTitle.Height + 8);
+        _placeholderProgress.Location = new System.Drawing.Point(cx - _placeholderProgress.Width / 2, top + _placeholderTitle.Height + 8 + _placeholderHint.Height + 16);
+    }
+
+    private void BuildFailurePanel()
+    {
+        _failurePanel.Dock = Forms.DockStyle.Fill;
+        _failurePanel.BackColor = System.Drawing.Color.White;
+        _failurePanel.Padding = new Forms.Padding(24);
+
+        var layout = new Forms.TableLayoutPanel
+        {
+            Dock = Forms.DockStyle.Top,
+            ColumnCount = 1,
+            AutoSize = true,
+            BackColor = System.Drawing.Color.White,
+        };
+        layout.ColumnStyles.Add(new Forms.ColumnStyle(Forms.SizeType.Percent, 100));
+        layout.RowStyles.Add(new Forms.RowStyle(Forms.SizeType.AutoSize));
+
+        _failureTitle.AutoSize = true;
+        _failureTitle.Text = "Vue 界面启动失败";
+        _failureTitle.Font = new System.Drawing.Font("Microsoft YaHei UI", 14f, System.Drawing.FontStyle.Bold, System.Drawing.GraphicsUnit.Point);
+        _failureTitle.ForeColor = System.Drawing.Color.FromArgb(0xC0, 0x39, 0x2B);
+        _failureTitle.Margin = new Forms.Padding(0, 0, 0, 10);
+
+        _failureDetail.AutoSize = true;
+        _failureDetail.MaximumSize = new System.Drawing.Size(800, 0);
+        _failureDetail.Dock = Forms.DockStyle.Fill;
+        _failureDetail.Text = "";
+        _failureDetail.ForeColor = System.Drawing.Color.FromArgb(0x4B, 0x55, 0x63);
+        _failureDetail.Margin = new Forms.Padding(0, 0, 0, 14);
+
+        _failureButtons.AutoSize = true;
+        _failureButtons.FlowDirection = Forms.FlowDirection.LeftToRight;
+        _failureButtons.WrapContents = true;
+        _failureButtons.Margin = new Forms.Padding(0);
+
+        _failureButtons.Controls.Add(CreateFailureButton("复制错误", (_, _) => CopyFailure()));
+        _failureButtons.Controls.Add(CreateFailureButton("打开日志目录", (_, _) => OpenLogFolder()));
+        _failureButtons.Controls.Add(CreateFailureButton("安装组件", (_, _) => DownloadWebView2()));
+        _failureButtons.Controls.Add(CreateFailureButton("收起窗口", (_, _) => Hide()));
+
+        layout.Controls.Add(_failureTitle, 0, 0);
+        layout.Controls.Add(_failureDetail, 0, 1);
+        layout.Controls.Add(_failureButtons, 0, 2);
+        _failurePanel.Controls.Add(layout);
+    }
+
+    private static Forms.Button CreateFailureButton(string text, EventHandler click)
+    {
+        var button = new Forms.Button
+        {
+            Text = text,
+            AutoSize = true,
+            FlatStyle = Forms.FlatStyle.System,
+            Margin = new Forms.Padding(0, 0, 8, 0),
+            Padding = new Forms.Padding(6, 2, 6, 2),
+        };
+        button.Click += click;
+        return button;
+    }
+
+    private void CopyFailure()
     {
         try
         {
-            WpfClipboard.SetText(_lastFailure ?? "没有错误信息");
+            Forms.Clipboard.SetText(_lastFailure ?? "没有错误信息");
         }
         catch
         {
@@ -521,7 +652,7 @@ public partial class WebShellWindow : Window
         }
     }
 
-    private void OnOpenLogFolder(object sender, RoutedEventArgs e)
+    private static void OpenLogFolder()
     {
         try
         {
@@ -535,7 +666,7 @@ public partial class WebShellWindow : Window
         }
     }
 
-    private void OnDownloadWebView2(object sender, RoutedEventArgs e)
+    private static void DownloadWebView2()
     {
         try
         {
@@ -548,6 +679,19 @@ public partial class WebShellWindow : Window
         catch
         {
             // 默认浏览器打不开时忽略
+        }
+    }
+
+    private static System.Drawing.Icon? LoadWindowIcon()
+    {
+        try
+        {
+            string path = BundledResources.GetPath("icon.ico");
+            return File.Exists(path) ? new System.Drawing.Icon(path) : null;
+        }
+        catch
+        {
+            return null;
         }
     }
 }

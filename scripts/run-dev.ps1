@@ -1,5 +1,5 @@
 # Start the Vite dev server (webui/, `npm run dev`) if it is not already
-# serving, then launch the WPF host in Debug against it via DEVENV_WEBUI_URL.
+# serving, then launch the WinForms host in Debug against it via DEVENV_WEBUI_URL.
 #
 # Front-end edits are picked up by Vite HMR without rebuilding webui/dist;
 # C# edits are still picked up by `dotnet run` incremental build. The Vite
@@ -74,6 +74,42 @@ $vite = $null
 $logDir = Join-Path ([System.IO.Path]::GetTempPath()) 'devenv-vite'
 $outLog = Join-Path $logDir 'vite.out.log'
 $errLog = Join-Path $logDir 'vite.err.log'
+$ownerFile = Join-Path $logDir "vite-owner-$Port.txt"
+
+function Get-OwnedVite([string]$file) {
+    if (-not (Test-Path $file)) {
+        return $null
+    }
+    $lines = @(Get-Content $file -ErrorAction SilentlyContinue)
+    if ($lines.Count -lt 1) {
+        return $null
+    }
+    $vitePid = 0
+    $ownerPid = 0
+    [void][int]::TryParse($lines[0].Trim(), [ref]$vitePid)
+    if ($lines.Count -gt 1) {
+        [void][int]::TryParse($lines[1].Trim(), [ref]$ownerPid)
+    }
+    return [pscustomobject]@{ VitePid = $vitePid; OwnerPid = $ownerPid }
+}
+
+# A dev server started by another run-dev instance is killed when that
+# instance's host exits. `make run` stops the old host first, so reusing its
+# server leaves the new host talking to a dying Vite (navigation fails, then
+# the 20s app.ready wait times out). Restart it under this instance instead.
+$owned = Get-OwnedVite $ownerFile
+if ($owned -and $owned.VitePid -gt 0 -and (Test-WebUiDevServer $url)) {
+    $ownedAlive = Get-Process -Id $owned.VitePid -ErrorAction SilentlyContinue
+    if ($ownedAlive) {
+        Write-Output "[info] replacing vite dev server owned by another run-dev instance"
+        & taskkill.exe /PID $owned.VitePid /T /F 2>$null | Out-Null
+        $deadline = (Get-Date).AddSeconds(5)
+        while ((Get-Date) -lt $deadline -and (Test-WebUiDevServer $url)) {
+            Start-Sleep -Milliseconds 150
+        }
+    }
+}
+Remove-Item -Force -ErrorAction SilentlyContinue $ownerFile
 
 if (Test-WebUiDevServer $url) {
     Write-Output "[ok] reusing vite dev server on $url"
@@ -123,6 +159,7 @@ else {
         }
         exit 1
     }
+    Set-Content -Path $ownerFile -Value @("$($vite.Id)", "$PID") -Encoding Ascii
     Write-Output "[ok] vite dev server ready on $url"
 }
 
@@ -135,9 +172,12 @@ try {
     $exitCode = $LASTEXITCODE
 }
 finally {
-    if ($vite -and -not $vite.HasExited) {
-        & taskkill.exe /PID $vite.Id /T /F | Out-Null
-        Write-Output '[ok] stopped vite dev server'
+    if ($vite) {
+        Remove-Item -Force -ErrorAction SilentlyContinue $ownerFile
+        if (-not $vite.HasExited) {
+            & taskkill.exe /PID $vite.Id /T /F | Out-Null
+            Write-Output '[ok] stopped vite dev server'
+        }
     }
 }
 exit $exitCode

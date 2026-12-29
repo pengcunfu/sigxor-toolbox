@@ -1,6 +1,7 @@
 using System.IO;
 using System.Threading;
-using System.Windows.Media.Imaging;
+using System.Drawing;
+using System.Drawing.Imaging;
 using RapidOcrNet;
 
 namespace DevEnv.Host.SigXor.Toolkit.Ocr;
@@ -14,7 +15,7 @@ public sealed class OcrEngine : IDisposable
     public string? LastError { get; private set; }
 
     public async Task<string?> RecognizeAsync(
-        BitmapSource image,
+        Bitmap image,
         Action<string>? status = null,
         CancellationToken cancellationToken = default)
     {
@@ -36,10 +37,8 @@ public sealed class OcrEngine : IDisposable
             Path.GetTempPath(), $"see_ocr_{Guid.NewGuid():N}.png");
         try
         {
-            var encoder = new PngBitmapEncoder();
-            encoder.Frames.Add(BitmapFrame.Create(image));
             using (FileStream stream = File.Create(tempFile))
-                encoder.Save(stream);
+                image.Save(stream, ImageFormat.Png);
 
             return await Task.Run(
                 () => RecognizeCore(tempFile, set, status, cancellationToken),

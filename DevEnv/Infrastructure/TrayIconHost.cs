@@ -3,8 +3,7 @@ using Forms = System.Windows.Forms;
 namespace DevEnv.Host.Infrastructure;
 
 /// <summary>
-/// 托盘图标。WPF 无内置托盘控件，这里是全项目唯一使用 WinForms UI 类型的运行时组件
-/// （System.Windows.Forms.NotifyIcon），因此 Host 同时开启 UseWPF 与 UseWindowsForms。
+/// 托盘图标（System.Windows.Forms.NotifyIcon）：主程序常驻托盘，右键菜单提供显示主窗口 / 区域截图 / 退出。
 /// </summary>
 internal sealed class TrayIconHost : IDisposable
 {

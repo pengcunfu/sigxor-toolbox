@@ -21,7 +21,7 @@
 
 燧岚工具箱（项目代号 DevEnv）是一个面向 Windows 的开源桌面工具集。产品显示名是 **燧岚工具箱**，程序集名、进程名与可执行文件为 `DevEnv`（`DevEnv.exe`），发布资产前缀为 `DevEnv`，官网与文档站为 **[devenv.cn](https://devenv.cn/)**。
 
-界面由一个 WPF 薄宿主承载 **Vue 3 单页应用**（单个 WebView2），进程内通过 WebMessage JSON-RPC 调用 `DevEnv.Core` 服务层，没有本地 HTTP 服务。截图 / OCR / 取色浮层保持原生 WPF。
+界面由一个 WinForms 薄宿主承载 **Vue 3 单页应用**（单个 WebView2），进程内通过 WebMessage JSON-RPC 调用 `DevEnv.Core` 服务层，没有本地 HTTP 服务。截图 / OCR / 取色浮层保持原生 WinForms / GDI+。
 
 ## 功能特性
 
@@ -42,7 +42,6 @@
 ### 文件与文本工具
 
 - **文件解锁与粉碎**：基于 Restart Manager 解除占用；多遍随机覆盖后删除（不可恢复）
-- **图像格式转换 / 颜色工具**
 
 ### 媒体与效率
 
@@ -81,7 +80,7 @@ OCR 属于可选组件，首次使用或到「设置 → 服务与模型」按�
 
 ## 技术栈
 
-- **宿主**：.NET 10 + WPF（`WinExe`），托盘、全局热键、剪贴板监听、原生浮层与自更新
+- **宿主**：.NET 10 + WinForms（`WinExe`），托盘、全局热键、原生浮层与自更新，不依赖 WPF
 - **界面**：Vue 3 + Vite + TypeScript + Pinia + Element Plus，运行在单个 WebView2；`webui/dist` 按内容指纹嵌入 exe
 - **服务层**：`DevEnv.Core` 普通类库，按功能分子目录，界面进程内直调
 - **官网 / 文档**：Vue 3 + Vite + markdown-it，部署在 Cloudflare Pages
@@ -90,7 +89,7 @@ OCR 属于可选组件，首次使用或到「设置 → 服务与模型」按�
 
 | 路径 | 说明 |
 |------|------|
-| `DevEnv/` | WPF 宿主：主窗口、托盘、热键、原生浮层、更新器入口 |
+| `DevEnv/` | WinForms 宿主：主窗口（WebView2）、托盘、热键、原生浮层、更新器入口 |
 | `DevEnv.Core/` | 应用服务层：环境、网络、进程、更新、可选组件 |
 | `DevEnv.Tests/` | xunit 单元测试（只引用 `DevEnv.Core`） |
 | `webui/` | 主界面的 Vue 单页应用与工具页面 |
@@ -146,7 +145,7 @@ make package   # 便携 zip + NSIS 安装程序 + 组件包 + latest.json
 - 提交信息使用中文，格式为「`类型: 标题`」加正文说明
 - 服务层逻辑改动请补充单元测试
 - 修改功能时同步更新 `CHANGELOG.md` 与 `website/guide/`
-- 新功能按 `DevEnv.Core/<模块>` + `webui/src/tools/<模块>` 放置，不恢复独立进程或 WPF 界面
+- 新功能按 `DevEnv.Core/<模块>` + `webui/src/tools/<模块>` 放置，不恢复独立进程或本地原生工具窗（截图 / OCR / 取色浮层除外）
 
 ## 安全与隐私
 

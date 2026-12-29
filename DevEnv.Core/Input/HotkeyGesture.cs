@@ -11,7 +11,7 @@ public enum HotkeyModifiers : uint
     Windows = 0x0008,
 }
 
-/// <summary>一个组合键：修饰键 + 虚拟键。纯数据，不依赖 WPF/Win32。</summary>
+/// <summary>一个组合键：修饰键 + 虚拟键。纯数据，不依赖具体 UI 框架。</summary>
 public readonly record struct HotkeyGesture(HotkeyModifiers Modifiers, int VirtualKey)
 {
     public bool IsEmpty => VirtualKey == 0;

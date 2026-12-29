@@ -74,7 +74,7 @@ help:
 	@echo "$(if $(VER),  current version: $(VER),[warn] VERSION file missing)"
 	@echo ""
 	@echo "  make build        Build webui then DevEnv.sln ($(CONFIG))"
-	@echo "  make run          Run the WPF host (Debug) against the Vite dev server (npm run dev)"
+	@echo "  make run          Run the WinForms host (Debug) against the Vite dev server (npm run dev)"
 	@echo "  make webui        Build the Vue single-page shell (webui/dist)"
 	@echo "  make test         Run the xunit suite (DevEnv.Tests)"
 	@echo "  make publish      Build NSIS setup -> $(RELEASE_DIR)/"
@@ -100,7 +100,7 @@ help:
 #  and `format` stay out - they save zero keystrokes.
 # ------------------------------------------------------------
 
-# Close a running host instance before touching its output. The WPF process
+# Close a running host instance before touching its output. The host process
 # keeps bin/Debug or bin/Release open, and dotnet build then fails with
 # MSB3027 / MSB3021 until it exits. Called by build and run; safe to run alone.
 # Only instances from the same configuration's output are closed (run is
@@ -122,7 +122,7 @@ build: STOP_CONFIG := $(CONFIG)
 build: webui stop-app
 	@dotnet build DevEnv.sln -c $(CONFIG) --nologo
 
-# WPF host (Vue shell with one WebView2).
+# WinForms host (Vue shell with one WebView2).
 # The SPA is served by the Vite dev server (`npm run dev` in webui/, HMR), not
 # by a per-launch webui build: scripts/run-dev.ps1 starts (or reuses) the dev
 # server, points the host at it with DEVENV_WEBUI_URL and runs `dotnet run`
@@ -136,7 +136,7 @@ run: stop-app
 	@$(PS) -NoProfile -ExecutionPolicy Bypass -File scripts/run-dev.ps1
 
 # Unit tests for the service layer. Kept as its own project (not a `dotnet test`
-# over the whole solution) so the WPF host never has to be launched for a
+# over the whole solution) so the host never has to be launched for a
 # service-layer change.
 test:
 	@dotnet test DevEnv.Tests/DevEnv.Tests.csproj -c $(CONFIG) --nologo

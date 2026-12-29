@@ -1,5 +1,4 @@
 using System.Runtime.InteropServices;
-using System.Windows;
 using DevEnv.Core.Services;
 using Forms = System.Windows.Forms;
 
@@ -7,96 +6,89 @@ namespace DevEnv.Host.Infrastructure;
 
 /// <summary>
 /// 把窗口放到鼠标所在显示器的工作区中心。
-/// 多屏时 <see cref="SystemParameters.WorkArea"/> 只描述主屏，热键 / 托盘唤起必须跟光标走。
+/// 多屏时不能只看主屏：热键 / 托盘唤起时必须跟光标走。
 /// </summary>
 public static class CursorScreen
 {
     private const uint MonitorDefaultToNearest = 2;
     private const int MdtEffectiveDpi = 0;
 
-    /// <summary>鼠标所在屏的工作区（DIP，已扣任务栏）。</summary>
-    public static LauncherGeometry.Bounds GetWorkAreaDip()
+    /// <summary>鼠标所在屏的工作区（物理像素，已扣任务栏）。</summary>
+    public static LauncherGeometry.Bounds GetWorkAreaPhysical()
     {
         GetCursorPos(out var point);
-        var screen = Forms.Screen.FromPoint(new System.Drawing.Point(point.X, point.Y))
+        Forms.Screen screen = Forms.Screen.FromPoint(new System.Drawing.Point(point.X, point.Y))
             ?? Forms.Screen.PrimaryScreen
-            ?? Forms.Screen.AllScreens.FirstOrDefault();
-        if (screen is null)
-        {
-            var fallback = SystemParameters.WorkArea;
-            return new LauncherGeometry.Bounds(fallback.Left, fallback.Top, fallback.Width, fallback.Height);
-        }
-
-        var area = screen.WorkingArea;
-        var scale = GetScaleForPoint(area.Left + area.Width / 2, area.Top + area.Height / 2);
-        return new LauncherGeometry.Bounds(
-            area.Left / scale,
-            area.Top / scale,
-            area.Width / scale,
-            area.Height / scale);
+            ?? Forms.Screen.AllScreens.FirstOrDefault()!;
+        var area = screen is null
+            ? new System.Drawing.Rectangle(0, 0, 1920, 1080)
+            : screen.WorkingArea;
+        return new LauncherGeometry.Bounds(area.Left, area.Top, area.Width, area.Height);
     }
 
     /// <summary>
-    /// 固定启动器尺寸，居中到鼠标所在屏（与 <see cref="LauncherGeometry.Compute"/> 一致）。
-    /// </summary>
-    public static Rect GetLauncherBoundsDip()
-    {
-        var area = GetWorkAreaDip();
-        var bounds = LauncherGeometry.Compute(area.Left, area.Top, area.Width, area.Height);
-        return new Rect(
-            Math.Round(bounds.Left),
-            Math.Round(bounds.Top),
-            Math.Round(bounds.Width),
-            Math.Round(bounds.Height));
-    }
-
-    /// <summary>
-    /// 把窗口摆到鼠标所在屏居中。仅在即将显示（或尚未可见）时调用；
+    /// 把窗体摆到鼠标所在屏居中。仅在即将显示（或尚未可见）时调用；
     /// 已可见窗口不要挪，避免用户拖到别处后又被拽回去。
     /// </summary>
-    public static void Center(Window window, double? width = null, double? height = null)
+    /// <param name="form">目标窗体。</param>
+    /// <param name="widthDip">宽度（DIP）；null 时用 <see cref="LauncherGeometry.Width"/>。</param>
+    /// <param name="heightDip">高度（DIP）；null 时用 <see cref="LauncherGeometry.Height"/>。</param>
+    public static void Center(Forms.Form form, double? widthDip = null, double? heightDip = null)
     {
-        ArgumentNullException.ThrowIfNull(window);
+        ArgumentNullException.ThrowIfNull(form);
 
-        var w = ResolveSize(width ?? window.Width, window.ActualWidth, LauncherGeometry.Width);
-        var h = ResolveSize(height ?? window.Height, window.ActualHeight, LauncherGeometry.Height);
-        var area = GetWorkAreaDip();
+        var area = GetWorkAreaPhysical();
+        double scale = GetScaleForPoint((int)(area.Left + area.Width / 2), (int)(area.Top + area.Height / 2));
+        if (scale <= 0) scale = 1.0;
 
-        window.WindowStartupLocation = WindowStartupLocation.Manual;
-        if (window.WindowState == WindowState.Minimized)
-            window.WindowState = WindowState.Normal;
+        int width = PhysicalSize(widthDip ?? LauncherGeometry.Width, scale);
+        int height = PhysicalSize(heightDip ?? LauncherGeometry.Height, scale);
+        int left = (int)Math.Round(area.Left + (area.Width - width) / 2.0);
+        int top = (int)Math.Round(area.Top + (area.Height - height) / 2.0);
 
-        window.Width = w;
-        window.Height = h;
-        window.Left = Math.Round(area.Left + (area.Width - w) / 2);
-        window.Top = Math.Round(area.Top + (area.Height - h) / 2);
+        form.StartPosition = Forms.FormStartPosition.Manual;
+        if (form.WindowState == Forms.FormWindowState.Minimized)
+            form.WindowState = Forms.FormWindowState.Normal;
+
+        form.Bounds = new System.Drawing.Rectangle(left, top, width, height);
     }
 
-    /// <summary>窗口尚未显示时再居中到光标屏；已显示则不动。</summary>
-    public static void CenterIfHidden(Window window, double? width = null, double? height = null)
+    /// <summary>窗体尚未显示时再居中到光标屏；已显示则不动。</summary>
+    public static void CenterIfHidden(Forms.Form form, double? widthDip = null, double? heightDip = null)
     {
-        if (window.IsVisible && window.WindowState != WindowState.Minimized)
+        if (form.Visible && form.WindowState != Forms.FormWindowState.Minimized)
             return;
-        Center(window, width, height);
+        Center(form, widthDip, heightDip);
     }
 
-    private static double ResolveSize(double preferred, double actual, double fallback)
+    /// <summary>按已经计算好的物理尺寸把窗体居中到光标所在屏（不改变窗体大小）。</summary>
+    public static void CenterPhysical(Forms.Form form, int width, int height)
     {
-        if (!double.IsNaN(preferred) && !double.IsInfinity(preferred) && preferred > 0)
-            return preferred;
-        if (!double.IsNaN(actual) && !double.IsInfinity(actual) && actual > 0)
-            return actual;
-        return fallback;
+        ArgumentNullException.ThrowIfNull(form);
+        var area = GetWorkAreaPhysical();
+        int left = (int)Math.Round(area.Left + (area.Width - width) / 2.0);
+        int top = (int)Math.Round(area.Top + (area.Height - height) / 2.0);
+        form.StartPosition = Forms.FormStartPosition.Manual;
+        if (form.WindowState == Forms.FormWindowState.Minimized)
+            form.WindowState = Forms.FormWindowState.Normal;
+        form.Bounds = new System.Drawing.Rectangle(left, top, width, height);
     }
 
-    private static double GetScaleForPoint(int x, int y)
+    public static int PhysicalSize(double dip, double scale)
+    {
+        int value = (int)Math.Round(dip * scale);
+        return Math.Max(1, value);
+    }
+
+    /// <summary>光标所在位置的显示器缩放比例（1.0 = 96 DPI）。</summary>
+    public static double GetScaleForPoint(int x, int y)
     {
         try
         {
-            var monitor = MonitorFromPoint(new NativePoint(x, y), MonitorDefaultToNearest);
+            IntPtr monitor = MonitorFromPoint(new NativePoint(x, y), MonitorDefaultToNearest);
             if (monitor == IntPtr.Zero)
                 return 1.0;
-            if (GetDpiForMonitor(monitor, MdtEffectiveDpi, out var dpiX, out _) != 0 || dpiX == 0)
+            if (GetDpiForMonitor(monitor, MdtEffectiveDpi, out uint dpiX, out _) != 0 || dpiX == 0)
                 return 1.0;
             return dpiX / 96.0;
         }

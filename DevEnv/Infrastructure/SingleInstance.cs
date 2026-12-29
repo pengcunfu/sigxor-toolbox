@@ -1,9 +1,8 @@
 using System.Runtime.InteropServices;
-using System.Windows.Threading;
 
 namespace DevEnv.Host.Infrastructure;
 
-/// <summary>单实例：二次启动时通过命名事件唤醒已有主窗（WPF 下由 Dispatcher 回到 UI 线程）。</summary>
+/// <summary>单实例：二次启动时通过命名事件唤醒已有主窗（由 UiDispatcher 回到 UI 线程）。</summary>
 internal static class SingleInstance
 {
     private const string MutexName = @"Local\FNSoftware.DevEnv.SingleInstance";
@@ -63,8 +62,8 @@ internal static class SingleInstance
         }
     }
 
-    /// <summary>后台等待唤醒事件，命中后经 <paramref name="dispatcher"/> 回到 UI 线程执行。</summary>
-    public static void StartActivateListener(Dispatcher dispatcher, Action activate)
+    /// <summary>后台等待唤醒事件，命中后经 UI 线程执行。</summary>
+    public static void StartActivateListener(Action activate)
     {
         if (_activateEvent is null)
             return;
@@ -81,7 +80,7 @@ internal static class SingleInstance
                         continue;
                     if (token.IsCancellationRequested)
                         break;
-                    dispatcher.InvokeAsync(activate, DispatcherPriority.Normal);
+                    UiDispatcher.Post(activate);
                 }
                 catch (ObjectDisposedException)
                 {

@@ -1,10 +1,10 @@
 using System.Text;
-using DevEnv.Core.Models;
 using DevEnv.Core.LavaEnv.Services;
+using DevEnv.Core.Models;
 
 namespace DevEnv.Core.Services;
 
-/// <summary>实用小工具：Hosts 编辑、图像格式转换。</summary>
+/// <summary>实用小工具：Hosts 编辑。</summary>
 public sealed class UtilityService
 {
     public static string HostsPath { get; } = Path.Combine(
@@ -61,33 +61,4 @@ public sealed class UtilityService
         ElevationHelper.TryRunElevated(ElevationHelper.EditHostsArgument)
             ? OperationResult.Success("已请求管理员权限打开 Hosts 编辑")
             : OperationResult.Fail("用户取消了 UAC 或无法提权");
-
-    public async Task<ImageConvertBatch> ConvertImagesAsync(
-        IReadOnlyList<string> files,
-        string format,
-        string? outputDirectory,
-        int quality)
-    {
-        var service = new ImageConversionService();
-        var results = await service.ConvertImagesAsync(
-            [.. files],
-            string.IsNullOrWhiteSpace(format) ? "png" : format,
-            outputDirectory,
-            quality,
-            overwriteExisting: true);
-
-        var views = results.Select(r => new ImageConvertResult
-        {
-            Input = r.InputFile,
-            Output = r.OutputFile,
-            Success = r.Success,
-            Error = r.ErrorMessage,
-        }).ToList();
-
-        return new ImageConvertBatch
-        {
-            Results = views,
-            SuccessCount = views.Count(v => v.Success),
-        };
-    }
 }

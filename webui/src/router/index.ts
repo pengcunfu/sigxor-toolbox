@@ -7,12 +7,10 @@ import DevEnvWorkspace from '@/workspaces/DevEnvWorkspace.vue'
 import LavaWorkspace from '@/workspaces/LavaWorkspace.vue'
 import ToolPlaceholderPage from '@/pages/ToolPlaceholderPage.vue'
 
-const ColorToolPage = () => import('@/tools/ColorToolPage.vue')
 const SysInfoToolPage = () => import('@/tools/SysInfoToolPage.vue')
 const StartupToolPage = () => import('@/tools/StartupToolPage.vue')
 const DiskCleanerToolPage = () => import('@/tools/DiskCleanerToolPage.vue')
 const HostsToolPage = () => import('@/tools/HostsToolPage.vue')
-const ImageToolPage = () => import('@/tools/ImageToolPage.vue')
 const FileToolPage = () => import('@/tools/FileToolPage.vue')
 const ContextMenuToolPage = () => import('@/tools/ContextMenuToolPage.vue')
 const ProcessesToolPage = () => import('@/tools/ProcessesToolPage.vue')
@@ -32,12 +30,10 @@ const router = createRouter({
     { path: '/lava', name: 'lava', component: LavaWorkspace, meta: { title: '熔岩环境' } },
     { path: '/catalog', redirect: '/' },
     { path: '/catalog/:group', redirect: '/' },
-    { path: '/tools/color', component: ColorToolPage, meta: { title: '颜色工具' } },
     { path: '/tools/sysinfo', component: SysInfoToolPage, meta: { title: '系统信息' } },
     { path: '/tools/startup', component: StartupToolPage, meta: { title: '启动项管理' } },
     { path: '/tools/disk-cleaner', component: DiskCleanerToolPage, meta: { title: 'C 盘清理' } },
     { path: '/tools/hosts', component: HostsToolPage, meta: { title: 'Hosts 文件编辑器' } },
-    { path: '/tools/image', component: ImageToolPage, meta: { title: '图像格式转换器' } },
     { path: '/tools/file-tools', component: FileToolPage, meta: { title: '文件解锁与粉碎' } },
     { path: '/tools/context-menu', component: ContextMenuToolPage, meta: { title: '右键菜单管理' } },
     { path: '/tools/processes', component: ProcessesToolPage, meta: { title: '进程监控' } },

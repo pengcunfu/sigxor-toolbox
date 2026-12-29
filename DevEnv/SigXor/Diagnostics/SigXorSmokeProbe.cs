@@ -30,7 +30,7 @@ public static class SigXorSmokeProbe
             }
         }
 
-        var screens = new Services.WpfScreenService();
+        var screens = new Services.ScreenService();
 
         Probe("UpdateWindow", () => new UpdateWindow(new ViewModels.UpdateViewModel(new Services.UpdateService())));
 

@@ -1,5 +1,4 @@
 using System.Runtime.InteropServices;
-using System.Windows.Threading;
 
 namespace DevEnv.Host.Infrastructure;
 
@@ -22,13 +21,11 @@ internal sealed class WinKeyDismissHook : IDisposable
 
     private delegate IntPtr LowLevelKeyboardProc(int nCode, IntPtr wParam, IntPtr lParam);
 
-    private readonly Dispatcher _dispatcher;
     private readonly LowLevelKeyboardProc _proc;
     private IntPtr _hookId;
 
-    public WinKeyDismissHook(Dispatcher dispatcher)
+    public WinKeyDismissHook()
     {
-        _dispatcher = dispatcher;
         _proc = HookCallback;
     }
 
@@ -66,7 +63,7 @@ internal sealed class WinKeyDismissHook : IDisposable
             if ((data.flags & LlkhfInjected) == 0 && data.vkCode is VkLeftWin or VkRightWin)
             {
                 // 钩子回调必须尽快返回；收起动作投递到 UI 线程，Win 键本身照常放行
-                _dispatcher.BeginInvoke(new Action(() => WindowsKeyPressed?.Invoke()), DispatcherPriority.Input);
+                UiDispatcher.Post(() => WindowsKeyPressed?.Invoke());
             }
         }
 

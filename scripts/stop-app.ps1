@@ -4,7 +4,7 @@
 # widen this to a wildcard: other local tools can share a name prefix and
 # would be killed on every build.
 #
-# The WPF host keeps its output directory open (bin/Debug or bin/Release), so
+# The WinForms host keeps its output directory open (bin/Debug or bin/Release), so
 # the next `dotnet build` fails with MSB3027 / MSB3021 ("file is locked by
 # another process") until the old instance is gone. Closing it up front makes
 # both targets repeatable without a second run.

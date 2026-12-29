@@ -6,12 +6,10 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <RootNamespace>DevEnv.Core</RootNamespace>
     <AssemblyName>DevEnv.Core</AssemblyName>
-    <Description>应用服务层：数据持久化、熔岩/网络/进程/剪贴板/翻译等业务编排，供 WPF 宿主进程内直调。</Description>
+    <Description>应用服务层：数据持久化、熔岩/网络/进程/剪贴板/翻译等业务编排，供 WinForms 宿主进程内直调。</Description>
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- ImageSharp 4.x 需商业许可；改用 Apache-2.0 的 Magick.NET -->
-    <PackageReference Include="Magick.NET-Q8-AnyCPU" Version="14.17.2" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.11" />
     <PackageReference Include="Microsoft.Diagnostics.Tracing.TraceEvent" Version="3.1.24" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />

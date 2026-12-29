@@ -2,10 +2,9 @@ using System.IO;
 using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
-using System.Windows;
 using DevEnv.Host.Infrastructure;
 using DevEnv.Host.Themes;
-using DevEnv.Host.Windows;
+using Forms = System.Windows.Forms;
 
 namespace DevEnv.Host.WebShell;
 
@@ -207,7 +206,7 @@ public static class WebShellProbe
                     .ToList();
                 Check("实用工具下拉菜单渲染", root.GetProperty("popup").GetBoolean());
                 Check("实用工具二级分类含系统维护",
-                    categories.Count >= 4 && categories.Contains("监控") && categories.Contains("系统维护"),
+                    categories.Count >= 3 && categories.Contains("监控") && categories.Contains("系统维护"),
                     string.Join(" / ", categories));
                 Check("二级菜单未展开前无条目", root.GetProperty("items").GetInt32() == 0,
                     root.GetProperty("items").GetInt32().ToString());
@@ -245,7 +244,7 @@ public static class WebShellProbe
                 JsonElement root = chrome.RootElement;
                 Check("顶部菜单栏渲染", root.GetProperty("menuBar").GetBoolean());
                 Check("顶部菜单首页入口", root.GetProperty("home").GetString() == "主页");
-                Check("主窗口使用系统标题栏", window.WindowStyle == WindowStyle.SingleBorderWindow);
+                Check("主窗口使用系统标题栏", window.FormBorderStyle == Forms.FormBorderStyle.Sizable);
             }
 
             await window.ExecuteScriptAsync("window.__devenvSetRoute && window.__devenvSetRoute('/settings');");
@@ -373,9 +372,9 @@ public static class WebShellProbe
                             {
                                 string id = item.GetProperty("id").GetString() ?? "";
                                 string action = item.GetProperty("action").GetString() ?? "";
-                                if (id == "color" && action == "route"
+                                if (id == "sysinfo" && action == "route"
                                     && item.TryGetProperty("route", out JsonElement route)
-                                    && route.GetString() == "/tools/color")
+                                    && route.GetString() == "/tools/sysinfo")
                                     migratedRoute = true;
                                 if (id == "arp-guard" && action == "route")
                                     fullCoverage = true;
@@ -509,12 +508,10 @@ public static class WebShellProbe
             {
                 (string Route, string TestId)[] toolPages =
                 [
-                    ("/tools/color", "tool-color"),
                     ("/tools/sysinfo", "tool-sysinfo"),
                     ("/tools/startup", "tool-startup"),
                     ("/tools/disk-cleaner", "tool-disk-cleaner"),
                     ("/tools/hosts", "tool-hosts"),
-                    ("/tools/image", "tool-image"),
                     ("/tools/file-tools", "tool-file-tools"),
                     ("/tools/context-menu", "tool-context-menu"),
                     ("/tools/processes", "tool-processes"),
@@ -548,7 +545,6 @@ public static class WebShellProbe
                     window.__probeTools = null;
                     (async () => {
                       const r = {};
-                      r.color = await window.__devenvInvoke('color.convert', { hex: '#3B82F6' });
                       r.sysinfo = await window.__devenvInvoke('sysinfo.get');
                       r.startup = await window.__devenvInvoke('startup.get');
                       r.hosts = await window.__devenvInvoke('hosts.get');
@@ -600,14 +596,6 @@ public static class WebShellProbe
                 using JsonDocument tools = JsonDocument.Parse(toolsJson);
                 JsonElement root = tools.RootElement;
 
-                bool JsonOk(string key) => root.ValueKind == JsonValueKind.Object
-                    && root.TryGetProperty(key, out JsonElement value)
-                    && value.ValueKind == JsonValueKind.Object
-                    && value.TryGetProperty("ok", out JsonElement ok)
-                    && ok.ValueKind == JsonValueKind.True;
-
-                Check("颜色转换", JsonOk("color")
-                    && root.GetProperty("color").GetProperty("hex").GetString() == "#3B82F6");
                 Check("系统信息", root.TryGetProperty("sysinfo", out JsonElement sysinfo)
                     && sysinfo.ValueKind == JsonValueKind.Array
                     && sysinfo.GetArrayLength() > 0);

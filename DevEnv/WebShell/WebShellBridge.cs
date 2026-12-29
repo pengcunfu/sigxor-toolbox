@@ -4,11 +4,7 @@ using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using System.Windows;
-using System.Windows.Threading;
 using DevEnv.Core;
-using DevEnv.Core.ColorTools.Models;
-using DevEnv.Core.ColorTools.Services;
 using DevEnv.Core.Components;
 using DevEnv.Core.DiskCleaner.Models;
 using DevEnv.Core.FileTools.Models;
@@ -65,12 +61,10 @@ internal sealed class WebShellBridge : IDisposable
     /// <summary>已迁移到 Vue 的工具 → SPA 路由。迁移一个就加一条。</summary>
     private static readonly Dictionary<string, string> MigratedToolRoutes = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["color"] = "/tools/color",
         ["sysinfo"] = "/tools/sysinfo",
         ["startup"] = "/tools/startup",
         ["disk-cleaner"] = "/tools/disk-cleaner",
         ["hosts"] = "/tools/hosts",
-        ["image"] = "/tools/image",
         ["file-tools"] = "/tools/file-tools",
         ["context-menu"] = "/tools/context-menu",
         ["processes"] = "/tools/processes",
@@ -87,7 +81,6 @@ internal sealed class WebShellBridge : IDisposable
     private static readonly Dictionary<string, string> MigratedSystemToolRoutes = new(StringComparer.OrdinalIgnoreCase)
     {
         ["hosts_editor"] = "/tools/hosts",
-        ["image_converter"] = "/tools/image",
     };
 
     private readonly CoreWebView2 _core;
@@ -225,7 +218,7 @@ internal sealed class WebShellBridge : IDisposable
             {
                 _hotkeyCapture?.Dispose();
                 _hotkeyCapture = null;
-                var capture = new HotkeyCaptureService(_window.Dispatcher, OnHotkeyCaptured);
+                var capture = new HotkeyCaptureService(OnHotkeyCaptured);
                 if (!capture.Start())
                     return new OperationDto { Ok = false, Message = "无法安装键盘钩子，请重试" };
                 _hotkeyCapture = capture;
@@ -242,13 +235,13 @@ internal sealed class WebShellBridge : IDisposable
 
             case "sigxor.settings.get":
             {
-                SigXorHost? sigxor = (Application.Current as App)?.SigXorModule;
+                SigXorHost? sigxor = HostApplication.Current?.SigXorModule;
                 return sigxor?.GetSettingsSnapshot() ?? new AppSettings();
             }
 
             case "sigxor.settings.save":
             {
-                SigXorHost? sigxor = (Application.Current as App)?.SigXorModule;
+                SigXorHost? sigxor = HostApplication.Current?.SigXorModule;
                 if (sigxor is null)
                     return new OperationDto { Ok = false, Message = "SigXor 模块尚未初始化" };
 
@@ -271,7 +264,7 @@ internal sealed class WebShellBridge : IDisposable
 
             case "sigxor.service.status":
             {
-                SigXorHost? sigxor = (Application.Current as App)?.SigXorModule;
+                SigXorHost? sigxor = HostApplication.Current?.SigXorModule;
                 return sigxor is null
                     ? new { available = false, components = Array.Empty<object>() }
                     : BuildSigXorStatus(sigxor);
@@ -310,36 +303,6 @@ internal sealed class WebShellBridge : IDisposable
             case "sigxor.models.migrate":
                 _ = MigrateModelsAsync();
                 return new OperationDto { Ok = true, Message = "开始迁移旧版模型" };
-
-            case "color.convert":
-            {
-                ColorValue color;
-                string? error;
-                string? hex = GetString(parameters, "hex");
-                if (!string.IsNullOrWhiteSpace(hex))
-                {
-                    if (!ColorToolkit.TryParse(hex, out color, out error))
-                        return new { ok = false, error = error ?? "无法识别该颜色", hex = "", rgb = "", hsl = "", palette = Array.Empty<string>() };
-                }
-                else
-                {
-                    color = new ColorValue(
-                        (byte)Math.Clamp(GetLong(parameters, "a", 255), 0, 255),
-                        (byte)Math.Clamp(GetLong(parameters, "r"), 0, 255),
-                        (byte)Math.Clamp(GetLong(parameters, "g"), 0, 255),
-                        (byte)Math.Clamp(GetLong(parameters, "b"), 0, 255));
-                }
-
-                return new
-                {
-                    ok = true,
-                    error = "",
-                    hex = color.Hex,
-                    rgb = color.RgbText,
-                    hsl = ColorToolkit.HslText(color),
-                    palette = ColorToolkit.GetPalette(color).Select(item => item.Hex).ToList(),
-                };
-            }
 
             case "sysinfo.get":
             {
@@ -450,37 +413,6 @@ internal sealed class WebShellBridge : IDisposable
             {
                 HostCallbacks.RestartElevated?.Invoke(true);
                 return new OperationDto { Ok = true, Message = "正在以管理员身份重启" };
-            }
-
-            case "image.convert":
-            {
-                List<string> files = GetStringArray(parameters, "files");
-                if (files.Count == 0)
-                    return new OperationDto { Ok = false, Message = "请先选择图片" };
-
-                string format = GetString(parameters, "format") ?? "png";
-                string? outputDirectory = GetString(parameters, "outputDirectory");
-                int quality = (int)GetLong(parameters, "quality", 95);
-
-                ImageConvertBatch batch = await CoreServices.Utility.ConvertImagesAsync(
-                    files,
-                    format,
-                    string.IsNullOrWhiteSpace(outputDirectory) ? null : outputDirectory,
-                    quality);
-
-                return new
-                {
-                    ok = true,
-                    successCount = batch.SuccessCount,
-                    totalCount = batch.Results.Count,
-                    results = batch.Results.Select(item => new
-                    {
-                        input = item.Input,
-                        output = item.Output,
-                        success = item.Success,
-                        error = item.Error,
-                    }),
-                };
             }
 
             case "filetools.scan":
@@ -1182,7 +1114,7 @@ internal sealed class WebShellBridge : IDisposable
 
             case "window.hide":
             {
-                _ = _window.Dispatcher.BeginInvoke(new Action(_window.Hide));
+                UiDispatcher.Post(_window.Hide);
                 return new OperationDto { Ok = true, Message = "已隐藏主窗口" };
             }
 
@@ -1212,7 +1144,7 @@ internal sealed class WebShellBridge : IDisposable
 
     private WebShellInfoDto BuildInfo()
     {
-        string version = typeof(App).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
+        string version = typeof(HostApplication).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
         string runtime;
         try
         {
@@ -1574,13 +1506,13 @@ internal sealed class WebShellBridge : IDisposable
 
     private void PostEventSafe(string name, object payload)
     {
-        if (_window.Dispatcher.CheckAccess())
+        if (UiDispatcher.CheckAccess())
         {
             PostEvent(name, payload);
             return;
         }
 
-        _ = _window.Dispatcher.BeginInvoke(new Action(() => PostEvent(name, payload)));
+        UiDispatcher.Post(() => PostEvent(name, payload));
     }
 
     private void OnThemeChanged(bool dark)

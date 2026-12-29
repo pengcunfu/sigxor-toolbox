@@ -1,7 +1,6 @@
 using System.IO;
-using System.Windows;
-using System.Windows.Threading;
 using DevEnv.Host.Infrastructure;
+using Forms = System.Windows.Forms;
 
 namespace DevEnv.Host.WebShell;
 
@@ -14,7 +13,7 @@ public static class WebShellHost
     private static readonly TimeSpan StartMenuDismissDelay = TimeSpan.FromMilliseconds(120);
 
     private static WebShellWindow? _window;
-    private static DispatcherTimer? _pendingOpenTimer;
+    private static Forms.Timer? _pendingOpenTimer;
     private static bool _enabled;
 
     /// <summary>主界面是否已启用 Vue 壳。2.0 起由 App 启动时固定启用。</summary>
@@ -48,15 +47,15 @@ public static class WebShellHost
     private static void ScheduleOpen(string? route)
     {
         CancelPendingOpen();
-        var dispatcher = Application.Current?.Dispatcher ?? Dispatcher.CurrentDispatcher;
-        var timer = new DispatcherTimer(DispatcherPriority.Normal, dispatcher)
+        var timer = new Forms.Timer
         {
-            Interval = StartMenuDismissDelay,
+            Interval = (int)StartMenuDismissDelay.TotalMilliseconds,
         };
         _pendingOpenTimer = timer;
         timer.Tick += (_, _) =>
         {
             timer.Stop();
+            timer.Dispose();
             if (!ReferenceEquals(_pendingOpenTimer, timer))
                 return;
             _pendingOpenTimer = null;
@@ -67,7 +66,10 @@ public static class WebShellHost
 
     private static void CancelPendingOpen()
     {
-        _pendingOpenTimer?.Stop();
+        if (_pendingOpenTimer is null)
+            return;
+        _pendingOpenTimer.Stop();
+        _pendingOpenTimer.Dispose();
         _pendingOpenTimer = null;
     }
 
@@ -134,19 +136,13 @@ public static class WebShellHost
             return _window;
 
         var window = new WebShellWindow();
-        window.Closed += (_, _) =>
+        window.FormClosed += (_, _) =>
         {
             // 窗口真被关闭后不能复用：清掉引用，下次 Show 会重建窗口。
             if (ReferenceEquals(_window, window))
                 _window = null;
-            var app = Application.Current;
-            if (app is not null && ReferenceEquals(app.MainWindow, window))
-                app.MainWindow = null;
         };
         _window = window;
-
-        if (Application.Current is { } application)
-            application.MainWindow = window;
 
         return window;
     }

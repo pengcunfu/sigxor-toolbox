@@ -4,7 +4,8 @@ using Forms = System.Windows.Forms;
 
 namespace DevEnv.Host.SigXor.Services;
 
-public sealed class WpfScreenService
+/// <summary>多显示器几何与 DPI 查询（基于 WinForms Screen 枚举）。</summary>
+public sealed class ScreenService
 {
     public IReadOnlyList<Forms.Screen> Screens => Forms.Screen.AllScreens;
 
