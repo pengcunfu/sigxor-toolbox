@@ -35,7 +35,6 @@ public static class ToolCatalog
         ("startup", "启动项管理", "系统维护", "查看与管理开机启动项", "", "#CA8A04"),
         ("context-menu", "右键菜单管理", "系统维护", "自定义资源管理器右键菜单", "", "#6B7280"),
         ("net-repair", "断网修复", "系统维护", "诊断并修复常见断网问题", "", "#B91C1C"),
-        ("arp-guard", "ARP 防护", "系统维护", "检测 ARP 欺骗并锁定网关", "", "#DC2626"),
         ("wifi-password", "WiFi 密码查看器", "系统维护", "查看本机已保存的 WiFi 密码", "", "#0369A1"),
         ("sysinfo", "系统信息", "系统维护", "查看硬件与系统快照", "", "#0F766E"),
     ];
@@ -58,7 +57,6 @@ public static class ToolCatalog
         ("ports", "端口管理"),
         ("speed", "网络测速"),
         ("net-repair", "断网修复"),
-        ("arp-guard", "ARP 防护"),
         ("hosts", "Hosts 文件编辑器"),
         ("file-tools", "文件解锁与粉碎"),
         ("disk-cleaner", "C 盘清理"),

@@ -343,7 +343,6 @@ public static class WebShellProbe
                     "JSON.stringify(window.__probeCatalog || null)"));
                 using JsonDocument catalog = JsonDocument.Parse(catalogJson);
                 bool migratedRoute = false;
-                bool fullCoverage = false;
                 bool systemToolIcon = false;
                 bool maintenanceMerged = false;
                 bool maintenanceGroup = false;
@@ -376,8 +375,6 @@ public static class WebShellProbe
                                     && item.TryGetProperty("route", out JsonElement route)
                                     && route.GetString() == "/tools/sysinfo")
                                     migratedRoute = true;
-                                if (id == "arp-guard" && action == "route")
-                                    fullCoverage = true;
                                 if (groupId == "utility" && id == "network" && action == "route")
                                     maintenanceMerged = true;
                                 if (groupId == "system"
@@ -392,7 +389,6 @@ public static class WebShellProbe
                     }
                 }
                 Check("已迁移工具返回 SPA 路由", migratedRoute);
-                Check("工具路由覆盖到 ARP 防护", fullCoverage);
                 Check("系统维护工具并入实用工具", maintenanceMerged && !maintenanceGroup);
                 Check("顶部菜单包含实用工具 / 系统工具", utilityInMenu && systemInMenu);
                 Check("系统工具返回图标地址", systemToolIcon);
@@ -522,7 +518,6 @@ public static class WebShellProbe
                     ("/devenv", "devenv-workspace"),
                     ("/lava", "lava-workspace"),
                     ("/tools/net-repair", "tool-net-repair"),
-                    ("/tools/arp-guard", "tool-arp-guard"),
                     ("/tools/wifi-password", "wifi-password-page"),
                 ];
                 foreach ((string route, string testId) in toolPages)
@@ -572,7 +567,6 @@ public static class WebShellProbe
                       r.lavaMirrors = await window.__devenvInvoke('lava.mirrors', { tool: 'Pip' });
                       r.repairAdapters = await window.__devenvInvoke('netrepair.adapters');
                       r.repairHistory = await window.__devenvInvoke('netrepair.history');
-                      r.arp = await window.__devenvInvoke('arp.status');
                       window.__probeTools = r;
                     })().catch(e => window.__probeTools = { error: String(e) });
                     """;
@@ -672,10 +666,6 @@ public static class WebShellProbe
                     && repairAdapters.ValueKind == JsonValueKind.Array);
                 Check("断网修复历史", root.TryGetProperty("repairHistory", out JsonElement repairHistory)
                     && repairHistory.ValueKind == JsonValueKind.Array);
-                Check("ARP 状态", root.TryGetProperty("arp", out JsonElement arpStatus)
-                    && arpStatus.ValueKind == JsonValueKind.Object
-                    && arpStatus.TryGetProperty("devices", out _));
-
                 string typeDir = Path.Combine(Path.GetTempPath(), "devenv-webui-filelist-" + Guid.NewGuid().ToString("N"));
                 Directory.CreateDirectory(typeDir);
                 try

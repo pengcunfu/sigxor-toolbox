@@ -3,7 +3,6 @@ using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using DevEnv.Core;
-using DevEnv.Core.ArpGuard.Services;
 using DevEnv.Core.Input;
 using DevEnv.Core.LavaEnv.Services;
 using DevEnv.Core.NetworkRepair.Services;
@@ -142,14 +141,6 @@ public partial class HostApplication : Forms.ApplicationContext
             return;
         }
 
-        // ARP 防护提权子进程：写 / 删静态 ARP 条目后退出（绕过单实例）
-        var arpGuardIndex = IndexOfArg(args, ArpGuardService.ElevatedArgument);
-        if (arpGuardIndex >= 0 && arpGuardIndex + 1 < args.Length)
-        {
-            Finish(ArpGuardService.ExecuteElevatedRequest(args[arpGuardIndex + 1]));
-            return;
-        }
-
         // 管理员编辑 Hosts：绕过单实例，独立小窗。
         // 直接以普通权限运行 --edit-hosts 时先自我提权，保证编辑器启动即具备写权限。
         if (args.Any(a => string.Equals(a, ElevationHelper.EditHostsArgument, StringComparison.OrdinalIgnoreCase)))
@@ -196,10 +187,6 @@ public partial class HostApplication : Forms.ApplicationContext
 
         WebShellHost.Enable();
         StartupTrace.Mark("webui mode");
-
-        // ARP 防护：按设置开启后台监控（只读 ARP 表；写静态条目需要提权）
-        CoreServices.ArpGuard.StartIfAutoStart();
-        StartupTrace.Mark("ARP guard");
 
         // 启动时不显示任何窗口，只驻留托盘。主窗口在首个空闲时预热并显示；
         // 热键挂在专用隐藏 HWND 上。
@@ -507,7 +494,6 @@ public partial class HostApplication : Forms.ApplicationContext
         // 更新器会等本进程退出后才替换 exe；任何清理步骤出错都不能拦住退出。
         try
         {
-            try { CoreServices.ArpGuard.Dispose(); } catch { /* 已在退出路径 */ }
             if (_tray is not null)
             {
                 _tray.Visible = false;
@@ -647,8 +633,6 @@ public partial class HostApplication : Forms.ApplicationContext
                 try { Forms.Clipboard.SetText(text); } catch { /* 被占用 */ }
             });
         HostCallbacks.RestartElevated += asAdmin => UiDispatcher.Post(() => RestartProcess(asAdmin));
-        HostCallbacks.OnArpThreatDetected += item => UiDispatcher.Post(() =>
-            _tray?.ShowBalloon($"ARP 防护：{item.Message}", Forms.ToolTipIcon.Warning));
         HostCallbacks.PickExecutable = () =>
         {
             using var dlg = new Forms.OpenFileDialog { Filter = "可执行文件 (*.exe)|*.exe", Multiselect = false };

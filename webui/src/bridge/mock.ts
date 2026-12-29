@@ -418,50 +418,6 @@ export function handleMockRequest(request: { id: number; method: string; params?
     case 'netrepair.connectivity':
       return { target: String(params.target ?? 'www.baidu.com'), reachable: true, elapsedMs: 20, summary: '可达，20 ms' }
 
-    case 'arp.status':
-      return {
-        timestamp: new Date().toISOString(),
-        monitoring: true,
-        autoStart: true,
-        autoRepair: false,
-        notify: true,
-        intervalSeconds: 5,
-        isElevated: false,
-        scanning: false,
-        scanDone: 0,
-        scanTotal: 0,
-        protectionKind: 'active',
-        protectionText: 'ARP 防护运行中',
-        summary: '监控已开启 · 设备 2 · 绑定 1 · 高危 0 · 警告 0',
-        gatewaySummary: '以太网 · 网关 192.168.1.1 · AA:BB:CC:DD:EE:FF',
-        dangerCount: 0,
-        warningCount: 0,
-        trustedCount: 1,
-        presentCount: 2,
-        dataDirectory: 'C:\Users\demo\Documents\FNSoftware\DevEnv\ArpGuard',
-        adapters: [
-          { index: 1, name: '以太网', description: '浏览器模拟', macAddress: '00:11:22:33:44:55', ipv4Addresses: ['192.168.1.10'], gatewayIp: '192.168.1.1', gatewayMac: 'AA:BB:CC:DD:EE:FF', display: '以太网', gatewayDisplay: '192.168.1.1 · AA:BB:CC:DD:EE:FF' },
-        ],
-        devices: [
-          { interfaceIndex: 1, interfaceName: '以太网', ipAddress: '192.168.1.1', macAddress: 'AA:BB:CC:DD:EE:FF', isStatic: true, isGateway: true, isTrusted: true, isPresent: true, statusKind: 'trusted', statusText: '受信任', note: '', lastSeen: new Date().toISOString() },
-        ],
-        bindings: [
-          { interfaceIndex: 1, interfaceName: '以太网', ipAddress: '192.168.1.1', macAddress: 'AA:BB:CC:DD:EE:FF', isGateway: true, boundAt: new Date().toISOString() },
-        ],
-        events: [],
-      }
-
-    case 'arp.start':
-    case 'arp.stop':
-    case 'arp.refresh':
-    case 'arp.bindGateways':
-    case 'arp.learnBaselines':
-    case 'arp.repairAll':
-    case 'arp.scanLan':
-    case 'arp.clearEvents':
-    case 'arp.settings':
-      return { ok: true, message: 'ARP 操作成功（浏览器模拟）' }
-
     case 'lava.processes':
       return [
         { name: 'mysql', displayName: 'MySQL', description: '浏览器模拟', status: 'Stopped', statusText: '未运行', statusColor: '#888', processId: null, canStart: true, canStop: false, needsInstall: false },

@@ -19,7 +19,7 @@ make web                          # 官网 / 文档站本地预览（vite dev se
 make deploy-web                   # 官网 / 文档站构建并部署到 Cloudflare Pages（仅本机执行，不走 CI）
 ```
 
-调试主程序时可用环境变量直接启动到指定页：`DEVENV_START_PAGE=lava make run`（`devenv` / `lava` 显示主窗口对应工作区，`network` / `processes` / `services` / `ports` / `speed` / `net-repair` / `arp-guard` 等进入对应工具路由，`settings` / `about` 进入对应页面）。
+调试主程序时可用环境变量直接启动到指定页：`DEVENV_START_PAGE=lava make run`（`devenv` / `lava` 显示主窗口对应工作区，`network` / `processes` / `services` / `ports` / `speed` / `net-repair` 等进入对应工具路由，`settings` / `about` 进入对应页面）。
 
 **开发模式**：`make run` 会设置 `DEVENV_DEV=1`（Debug 构建也默认视为开发模式，`DevEnv/Infrastructure/DevMode.cs`）。开发模式不参与单实例互斥，可与已安装的正式版同时运行，二次启动不会唤醒正式版。全局热键由 `DevMode.ShouldRegisterHotkeys()` 判断：没有正式实例在运行时照常注册（截图键与 `RegisterHotKey` 都能用，单独调试不会被禁用）；检测到正式实例持有单实例互斥锁时才跳过注册，避免和正式版同时响应快捷键，此时正式版的快捷键照常可用。快捷键录制与探针的临时钩子不受影响。
 

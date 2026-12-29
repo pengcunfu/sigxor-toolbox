@@ -4,6 +4,14 @@
 
 格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [2.3.40] - 2026-12-29
+
+### Changed
+- ARP 防护独立为单独项目 SigARP（`..\SigARP`，显示名「燧岚 ARP 防护」，纯 .NET + WebView2，常驻托盘）：DevEnv 移除工具目录与顶部菜单的「ARP 防护」入口（实用工具 13 项，工具总数 13 项）、`#/tools/arp-guard` 路由与 `ArpGuardToolPage.vue`、`arp.*` bridge 接口与事件、`ArpGuardSnapshot` 等前端类型与 mock 数据，`MigratedToolRoutes` 移除 `arp-guard` 映射
+
+### Removed
+- 移除 DevEnv 内置 ARP 防护：删除 `DevEnv.Core/ArpGuard`（`ArpGuardModels`、`ArpGuardNative`、`ArpGuardService`、`ArpGuardStore`、`ArpTableAnalyzer`、`ArpTableReader`）与 `ArpGuardAnalyzerTests`；`CoreServices` 移除 `ArpGuard`，`HostCallbacks` 移除 `OnArpThreatDetected`，`App.cs` 移除 `--arp-guard-apply` 提权子进程与启动监控，`WebShellBridge` 移除 ARP 分发与局域网扫描，`WebShellProbe` 去掉 ARP 路由 / 工具页 / 状态断言；旧数据目录 `文档\FNSoftware\DevEnv\ArpGuard` 保留原样供 SigARP 首次启动导入；文档同步更新
+
 ## [2.3.39] - 2026-12-29
 
 ### Changed

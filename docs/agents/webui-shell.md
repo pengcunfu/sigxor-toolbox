@@ -14,7 +14,7 @@
 ## 顶部菜单与工具目录
 
 - 首页 `#/` 是系统监控仪表盘（`webui/src/pages/HomePage.vue`）：CPU / 内存 / 系统盘 / 网络四张指标卡、每核负载、提交内存、磁盘读写、GPU、进程亮点、系统计数与运行信息；60 次采样趋势线，显示项与刷新间隔可在右侧抽屉调整。采样走 `DevEnv.Core/SystemMonitor`，界面只用 `monitor.stream.start` / `monitor.stream.stop` 开关宿主推送并监听 `monitor.snapshot` 事件，不再逐秒轮询 bridge；离开首页或窗口隐藏立即停止推送，详见 [system-monitor.md](system-monitor.md)。
-- 顶部菜单在 `webui/src/components/chrome/MenuBar.vue`：按 `catalog.get` 的 `inMenu` 分组渲染「实用工具」（14，含文件与图像 / 监控 / 系统维护分类）「系统工具」（Windows 管理程序）两个 Windows 风格一级下拉菜单，一级菜单展开分类列表，悬停 / 点击分类再展开二级子菜单，点击工具项执行动作（路由 / 系统程序 / 工具占位）；页面级工具目录（`pages/ToolCatalogPage.vue`）已移除，`/catalog` 与旧 `/catalog/:group` 路由重定向到首页。紧随其后是「开发环境」「熔岩环境」两个一级菜单（点击直接进入对应工作区路由），「设置」「帮助」排在熔岩环境之后。内容区、14 个工具、设置、关于都是 SPA 路由。
+- 顶部菜单在 `webui/src/components/chrome/MenuBar.vue`：按 `catalog.get` 的 `inMenu` 分组渲染「实用工具」（13，含文件与图像 / 监控 / 系统维护分类）「系统工具」（Windows 管理程序）两个 Windows 风格一级下拉菜单，一级菜单展开分类列表，悬停 / 点击分类再展开二级子菜单，点击工具项执行动作（路由 / 系统程序 / 工具占位）；页面级工具目录（`pages/ToolCatalogPage.vue`）已移除，`/catalog` 与旧 `/catalog/:group` 路由重定向到首页。紧随其后是「开发环境」「熔岩环境」两个一级菜单（点击直接进入对应工作区路由），「设置」「帮助」排在熔岩环境之后。内容区、13 个工具、设置、关于都是 SPA 路由。
 - 工具目录：C# 侧 `DevEnv/Infrastructure/ToolCatalog.cs` 的 `Groups`（只有 `utility`，`ShowInMenu` 为 true）供 bridge 的 `catalog.get` 使用，「系统工具」分组由 `WebShellBridge.BuildSystemGroup` 追加且 `inMenu=true`；前端菜单与懒加载路由在 `webui/src`。开发环境 / 熔岩环境固定为 `#/devenv` / `#/lava`。
 - **新增工具**要同时更新：`ToolCatalog.Groups`（顶部菜单与分类子菜单）、`WebShellBridge.MigratedToolRoutes`（id → 路由）、Vue 路由与页面，并在 `--webui-full-check` 里补一条工具页检查。`catalog.get` 对已迁移项返回 `action="route"` + `route`，`MenuBar` 直接 `router.push`。
 - **不要再恢复 `ToolWindowHost`、`ToolWindow`、独立工具窗或本地原生内容区**。工具页与 bridge 的映射见 `webui/src/tools/` 与 `WebShellBridge.MigratedToolRoutes`。
@@ -41,7 +41,7 @@ WxImage / WxMusic / WxVideo 三个媒体工具已移除（2.3.x），图片、�
 `DEVENV_START_PAGE` 经 `WebShellHost.RouteForStartPage` 转到 SPA：
 
 - `devenv` / `lava` 进入工作区；
-- `network|processes|services|ports|speed|net-repair|arp-guard|hosts|file-tools|disk-cleaner|startup|context-menu|regex|batch-rename|sysinfo` 进入对应工具路由；
+- `network|processes|services|ports|speed|net-repair|hosts|file-tools|disk-cleaner|startup|context-menu|regex|batch-rename|sysinfo` 进入对应工具路由；
 - `settings` / `about` 进入对应页面；
 - `tools|builtin|utility|maintenance|system` 打开首页（旧工具目录参数保留兼容，前端 `/catalog` 与 `/catalog/:group` 路由也重定向到首页）。
 
@@ -57,7 +57,7 @@ WxImage / WxMusic / WxVideo 三个媒体工具已移除（2.3.x），图片、�
 
 ## 迁移状态（P2–P5）
 
-- P2–P3 已迁移全部工具（表单 / 文件工具 + 进程 / 服务 / 网络 / 端口 / 测速 / 断网修复 / ARP + WiFi 密码查看器），页面在 `webui/src/tools/`，按路由懒加载。原 WxMedia 三件套（图片 / 音乐 / 视频）已移除，文件预览已独立为 SigXorQuickLook；JSON 格式化器、WxNote 记事本、文本对比与文件哈希计算器已删除，编码工具箱已独立为 SigEncrypt。
+- P2–P3 已迁移全部工具（表单 / 文件工具 + 进程 / 服务 / 网络 / 端口 / 测速 / 断网修复 + WiFi 密码查看器），页面在 `webui/src/tools/`，按路由懒加载。原 WxMedia 三件套（图片 / 音乐 / 视频）已移除，文件预览已独立为 SigXorQuickLook；JSON 格式化器、WxNote 记事本、文本对比与文件哈希计算器已删除，编码工具箱已独立为 SigEncrypt，ARP 防护已独立为 SigARP。
 - P3 已迁移开发环境（`#/devenv`，`DevEnvWorkspace.vue`）与熔岩环境（`#/lava`，`LavaWorkspace.vue`）；原 P4 剪贴板已独立为 SigXorClipboard，DevEnv 不再提供 `#/clipboard` 路由、`Ctrl+Space` 热键、托盘入口或 `clipboard.*` 历史接口（`clipboard.setText` 仅保留给页面内复制按钮）。
 - `files.local` 的 206 响应必须用限长流（`RangeReadStream`），WebView2 会读完整个传入的 Stream，不认 `Content-Length`。
 
@@ -69,4 +69,4 @@ DevEnv.exe --webui-full-check %TEMP%\webui-full.txt
 ```
 
 - `--webui-check` 覆盖窗口 / Bridge / 菜单与二级下拉子菜单 / 设置三页签 / 关于页 / 主题 / RPC / `files.local` Range / JS 未捕获错误。
-- `--webui-full-check` 会额外初始化 SigXor，读取真实设置与服务状态、验证设置保存往返，用 `SendInput` 注入 `Ctrl+Alt+F10` 验证快捷键录制，并检查全部工具页、开发 / 熔岩工作区，还有 `files.list` 文件夹列表、监控快照、断网适配器 / 历史、ARP 状态、系统工具图标地址（当前 127 项 PASS）。
+- `--webui-full-check` 会额外初始化 SigXor，读取真实设置与服务状态、验证设置保存往返，用 `SendInput` 注入 `Ctrl+Alt+F10` 验证快捷键录制，并检查全部工具页、开发 / 熔岩工作区，还有 `files.list` 文件夹列表、监控快照、断网适配器 / 历史、系统工具图标地址（当前 124 项 PASS）。

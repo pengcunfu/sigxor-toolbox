@@ -1,11 +1,11 @@
 # 工具路由与系统维护参考
 
-> AGENTS.md 的参考文档，覆盖 14 个工具的路由约定，以及右键菜单、断网修复、ARP 防护三个系统工具的实现约束。
+> AGENTS.md 的参考文档，覆盖 13 个工具的路由约定，以及右键菜单、断网修复两个系统工具的实现约束。
 > 通用硬性约定见 [AGENTS.md](../../AGENTS.md)。
 
 ## 工具路由
 
-- 14 个工具全部是 SPA 路由（`#/tools/<id>`），按路由懒加载；设置、关于同样是路由。顶部菜单把工具拆成「实用工具」（14，含文件与图像、监控、系统维护分类）/「系统工具」（Windows 管理程序）两个 Windows 风格一级下拉菜单，分类作为二级子菜单。「监控」分类（网络 / 进程 / 服务监控、端口管理、网络测速）与系统小工具都并入「实用工具」的「系统维护」分类下；不再有页面级工具目录。
+- 13 个工具全部是 SPA 路由（`#/tools/<id>`），按路由懒加载；设置、关于同样是路由。顶部菜单把工具拆成「实用工具」（13，含文件与图像、监控、系统维护分类）/「系统工具」（Windows 管理程序）两个 Windows 风格一级下拉菜单，分类作为二级子菜单。「监控」分类（网络 / 进程 / 服务监控、端口管理、网络测速）与系统小工具都并入「实用工具」的「系统维护」分类下；不再有页面级工具目录。
 - **不要再恢复 `ToolWindowHost`、独立工具窗或本地原生内容区**。工具页与 bridge 的映射见 `webui/src/tools/` 与 `WebShellBridge.MigratedToolRoutes`。
 - 新增工具：在 `ToolCatalog`（菜单目录）、`WebShellBridge.MigratedToolRoutes`（id → 路由）与 `webui/src/router` 增加条目，并新建 Vue 页面；`--webui-full-check` 会自动检查所有已迁移工具页。
 - `HostCallbacks.OnShowDevelopmentWindow` / `OnShowMonitorWindow` 仅作兼容：分别打开 `#/devenv` 与 `#/tools/network`。
@@ -27,12 +27,3 @@
 - Winsock / TCP-IP 重置需要在结果里标记「重启后生效」。
 - 自检由 `--webui-full-check` 覆盖（适配器、历史与自动诊断）。
 
-## ARP 防护（`arp-guard`）
-
-- 入口在工具目录的「系统维护」页签，是自研的 ARP 欺骗检测与静态绑定防护。
-- `DevEnv.Core/ArpGuard/{Models,Native,Services}` 用 `GetIpNetTable` 读取 IPv4 ARP 表，用 `CreateIpNetEntry` / `SetIpNetEntry` / `DeleteIpNetEntry` 写静态条目（需要管理员），用 `SendARP` 做网关探测与 /24 扫描。
-- `ArpTableAnalyzer` 是纯逻辑，比对网关基线（`settings.json` 的 `Gateways`）与静态绑定，识别网关 MAC 变化、绑定被改写、同一 MAC 多 IP、组播 / 空 MAC 等。
-- 监控由 `ArpGuardService` 的后台循环执行（随程序启动按 `AutoStart` 开启，只读不写）；写静态条目在普通权限下走 `DevEnv.exe --arp-guard-apply <请求文件>` 提权子进程，不做整程序提权。
-- 网关 MAC 首次监控时自动记为基线（网关 MAC 同时对应其他 IP 时不记），路由器更换后用页面里的「重新学习网关基线」更新。
-- 数据目录 `文档\FNSoftware\DevEnv\ArpGuard\`（`settings.json` / `events.json`）；托盘气泡经 `HostCallbacks.OnArpThreatDetected`。
-- 只做轮询 ARP 表与静态绑定，不抓包、不装驱动，IPv4 专用。自检由 `--webui-full-check` 覆盖。

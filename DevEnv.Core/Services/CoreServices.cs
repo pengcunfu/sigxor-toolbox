@@ -1,4 +1,3 @@
-using DevEnv.Core.ArpGuard.Services;
 using DevEnv.Core.Components;
 using DevEnv.Core.DiskCleaner.Services;
 using DevEnv.Core.FileTools.Services;
@@ -33,7 +32,6 @@ public static class CoreServices
     public static NetworkService Network { get; } = new();
     public static SystemMonitorService SystemMonitor { get; } = new();
     public static NetworkRepairService NetworkRepair { get; } = new();
-    public static ArpGuardService ArpGuard { get; } = new();
     public static UtilityService Utility { get; } = new();
     public static FileUnlockService FileUnlock { get; } = new();
     public static FileShredService FileShred { get; } = new();

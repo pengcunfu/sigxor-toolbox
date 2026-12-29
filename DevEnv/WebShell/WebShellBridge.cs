@@ -9,7 +9,6 @@ using DevEnv.Core.Components;
 using DevEnv.Core.DiskCleaner.Models;
 using DevEnv.Core.FileTools.Models;
 using DevEnv.Core.FileTools.Services;
-using DevEnv.Core.ArpGuard.Models;
 using DevEnv.Core.LavaEnv.Services;
 using DevEnv.Core.Models;
 using DevEnv.Core.NetworkRepair.Models;
@@ -73,7 +72,6 @@ internal sealed class WebShellBridge : IDisposable
         ["ports"] = "/tools/ports",
         ["speed"] = "/tools/speed",
         ["net-repair"] = "/tools/net-repair",
-        ["arp-guard"] = "/tools/arp-guard",
         ["wifi-password"] = "/tools/wifi-password",
     };
 
@@ -881,54 +879,6 @@ internal sealed class WebShellBridge : IDisposable
                 return await CoreServices.NetworkRepair.TestConnectivityAsync(
                     GetString(parameters, "target") ?? "www.baidu.com");
 
-            case "arp.status":
-                return CoreServices.ArpGuard.GetSnapshot();
-
-            case "arp.start":
-                CoreServices.ArpGuard.StartMonitoring();
-                return new OperationDto { Ok = true, Message = "ARP 防护已开启" };
-
-            case "arp.stop":
-                CoreServices.ArpGuard.StopMonitoring();
-                return new OperationDto { Ok = true, Message = "ARP 防护已停止" };
-
-            case "arp.refresh":
-                CoreServices.ArpGuard.RefreshNow();
-                return new OperationDto { Ok = true, Message = "已刷新" };
-
-            case "arp.bindGateways":
-                return ToOperation(CoreServices.ArpGuard.BindGateways());
-
-            case "arp.learnBaselines":
-                return ToOperation(CoreServices.ArpGuard.LearnBaselines());
-
-            case "arp.repairAll":
-                return ToOperation(CoreServices.ArpGuard.RepairAll());
-
-            case "arp.scanLan":
-                _ = ScanLanArpAsync();
-                return new OperationDto { Ok = true, Message = "开始扫描局域网" };
-
-            case "arp.clearEvents":
-                return ToOperation(CoreServices.ArpGuard.ClearEvents());
-
-            case "arp.settings":
-            {
-                if (parameters is JsonElement element && element.ValueKind == JsonValueKind.Object)
-                {
-                    if (element.TryGetProperty("autoStart", out JsonElement autoStart))
-                        CoreServices.ArpGuard.SetAutoStart(autoStart.ValueKind == JsonValueKind.True);
-                    if (element.TryGetProperty("autoRepair", out JsonElement autoRepair))
-                        CoreServices.ArpGuard.SetAutoRepair(autoRepair.ValueKind == JsonValueKind.True);
-                    if (element.TryGetProperty("notify", out JsonElement notify))
-                        CoreServices.ArpGuard.SetNotify(notify.ValueKind == JsonValueKind.True);
-                    if (element.TryGetProperty("intervalSeconds", out JsonElement interval)
-                        && interval.TryGetInt32(out int seconds))
-                        CoreServices.ArpGuard.SetIntervalSeconds(seconds);
-                }
-                return new OperationDto { Ok = true, Message = "设置已保存" };
-            }
-
             case "wifi.scan":
             {
                 WifiScanResult result = await WifiPasswordService.ScanAsync();
@@ -1382,19 +1332,6 @@ internal sealed class WebShellBridge : IDisposable
                 requiresRestart = false,
                 actions = Array.Empty<object>(),
             });
-        }
-    }
-
-    private async Task ScanLanArpAsync()
-    {
-        try
-        {
-            OperationResult result = await CoreServices.ArpGuard.ScanLanAsync();
-            PostEventSafe("arp.scan.done", new { ok = result.Ok, message = result.DisplayMessage });
-        }
-        catch (Exception ex)
-        {
-            PostEventSafe("arp.scan.done", new { ok = false, message = ex.Message });
         }
     }
 

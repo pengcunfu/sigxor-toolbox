@@ -1,5 +1,3 @@
-using DevEnv.Core.ArpGuard.Models;
-
 namespace DevEnv.Core;
 
 /// <summary>由宿主注入的 UI 回调（文件对话框、托盘、文本复制等）。</summary>
@@ -23,9 +21,6 @@ public static class HostCallbacks
     public static Action? OnGlobalHotkeysChanged { get; set; }
     public static Action<string>? SetClipboardText { get; set; }
     public static Action<bool>? RestartElevated { get; set; }
-
-    // ARP 防护：后台监控发现高危事件时由宿主弹托盘气泡
-    public static Action<ArpEventItem>? OnArpThreatDetected { get; set; }
 
     // SigXor 模块（区域截图 OCR 取色）
     /// <summary>开始区域截图（选区 → OCR / 取色 / 保存）。</summary>

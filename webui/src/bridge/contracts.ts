@@ -587,25 +587,12 @@ export interface Api {
   }
   'netrepair.fullRepair': { params: void; result: OperationResult }
   'netrepair.connectivity': { params: { target: string }; result: ConnectivityResult }
-  'arp.status': { params: void; result: ArpGuardSnapshot }
-  'arp.start': { params: void; result: OperationResult }
-  'arp.stop': { params: void; result: OperationResult }
-  'arp.refresh': { params: void; result: OperationResult }
-  'arp.bindGateways': { params: void; result: OperationResult }
-  'arp.learnBaselines': { params: void; result: OperationResult }
-  'arp.repairAll': { params: void; result: OperationResult }
-  'arp.scanLan': { params: void; result: OperationResult }
-  'arp.clearEvents': { params: void; result: OperationResult }
   'wifi.scan': { params: void; result: WifiScanResult }
   'files.list': { params: { path: string; kind?: string }; result: FileListResult }
   'files.url': { params: { path: string }; result: { ok: boolean; url?: string | null; error?: string } }
   'text.read': { params: { path: string }; result: NoteTextDocument }
   'files.writeText': {
     params: { path: string; text: string; encoding: string; lineEnding: string }
-    result: OperationResult
-  }
-  'arp.settings': {
-    params: { autoStart: boolean; autoRepair: boolean; notify: boolean; intervalSeconds: number }
     result: OperationResult
   }
   'dialog.pickFiles': { params: { filter?: string }; result: { paths: string[] } }
@@ -651,7 +638,6 @@ export interface EventMap {
   'netrepair.progress': { message: string }
   'netrepair.diagnose.done': DiagnosticReport
   'netrepair.fix.done': RepairOutcome
-  'arp.scan.done': { ok: boolean; message: string }
 }
 
 export interface ProcessRow {
@@ -1020,84 +1006,6 @@ export interface ConnectivityResult {
   reachable: boolean
   elapsedMs: number
   summary: string
-}
-
-export interface ArpAdapter {
-  index: number
-  name: string
-  description: string
-  macAddress: string
-  ipv4Addresses: string[]
-  gatewayIp: string | null
-  gatewayMac: string | null
-  display: string
-  gatewayDisplay: string
-}
-
-export interface ArpDevice {
-  interfaceIndex: number
-  interfaceName: string
-  ipAddress: string
-  macAddress: string
-  isStatic: boolean
-  isGateway: boolean
-  isTrusted: boolean
-  isPresent: boolean
-  statusKind: string
-  statusText: string
-  note: string
-  lastSeen: string
-}
-
-export interface ArpBinding {
-  interfaceIndex: number
-  interfaceName: string
-  ipAddress: string
-  macAddress: string
-  isGateway: boolean
-  boundAt: string
-}
-
-export interface ArpEvent {
-  time: string
-  level: number
-  kind: string
-  interfaceName: string
-  ipAddress: string
-  oldMac: string
-  newMac: string
-  message: string
-  resolution: string
-  timeText: string
-  levelText: string
-  levelKind: string
-  macChangeText: string
-}
-
-export interface ArpGuardSnapshot {
-  timestamp: string
-  monitoring: boolean
-  autoStart: boolean
-  autoRepair: boolean
-  notify: boolean
-  intervalSeconds: number
-  isElevated: boolean
-  scanning: boolean
-  scanDone: number
-  scanTotal: number
-  protectionKind: string
-  protectionText: string
-  summary: string
-  gatewaySummary: string
-  dangerCount: number
-  warningCount: number
-  trustedCount: number
-  presentCount: number
-  dataDirectory: string
-  adapters: ArpAdapter[]
-  devices: ArpDevice[]
-  bindings: ArpBinding[]
-  events: ArpEvent[]
 }
 
 export interface WifiProfileInfo {
