@@ -1,9 +1,8 @@
 using System.Runtime.InteropServices;
-using DevEnv.Core.SigXor.Toolkit;
 
-namespace DevEnv.Host.SigXor.Services;
+namespace DevEnv.Host.Infrastructure;
 
-/// <summary>原生窗口定位与前台辅助（纯 Win32 P/Invoke，不依赖 WPF）。</summary>
+/// <summary>原生窗口定位与前台辅助（纯 Win32 P/Invoke）。</summary>
 public static class WindowPlacement
 {
     private const int GwlExStyle = -20;
@@ -16,13 +15,13 @@ public static class WindowPlacement
     private static readonly IntPtr HwndTopmost = new(-1);
 
     /// <summary>按物理像素设置窗口位置 / 尺寸（屏幕坐标系）。</summary>
-    public static void SetPhysicalBounds(IntPtr hwnd, PixelRect bounds, bool activate = false)
+    public static void SetPhysicalBounds(IntPtr hwnd, int x, int y, int width, int height, bool activate = false)
     {
         if (hwnd == IntPtr.Zero)
             return;
 
         uint flags = SwpShowWindow | (activate ? 0 : SwpNoActivate);
-        SetWindowPos(hwnd, HwndTopmost, bounds.X, bounds.Y, bounds.Width, bounds.Height, flags);
+        SetWindowPos(hwnd, HwndTopmost, x, y, width, height, flags);
     }
 
     public static void SetNoActivate(IntPtr hwnd)

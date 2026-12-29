@@ -1,10 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useSettingsStore } from '@/stores/settings'
-import { useSigXorSettingsStore } from '@/stores/sigxorSettings'
 
 const settings = useSettingsStore()
-const sigxor = useSigXorSettingsStore()
 
 const config = computed(() => settings.config)
 
@@ -57,14 +55,6 @@ async function onDarkChange(value: string | number | boolean) {
         </el-form-item>
       </el-form>
     </el-card>
-
-    <el-alert
-      v-if="sigxor.error"
-      type="warning"
-      :title="sigxor.error"
-      show-icon
-      :closable="false"
-    />
   </div>
 </template>
 

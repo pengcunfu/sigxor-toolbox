@@ -1,4 +1,4 @@
-using System.Runtime.InteropServices;
+﻿using System.Runtime.InteropServices;
 using DevEnv.Core.Input;
 using DevEnv.Host.Infrastructure;
 
@@ -6,7 +6,7 @@ namespace DevEnv.Host.WebShell;
 
 /// <summary>
 /// 宿主侧快捷键录制：安装临时 WH_KEYBOARD_LL，捕获下一组组合键。
-/// 录制期间通过 <see cref="HotkeyCaptureState"/> 挂起 RegisterHotKey 与 SigXor 钩子，
+/// 录制期间通过 <see cref="HotkeyCaptureState"/> 挂起 RegisterHotKey，
 /// 结果经 UI 线程回调给 bridge，Vue 只负责显示。
 /// </summary>
 internal sealed class HotkeyCaptureService : IDisposable

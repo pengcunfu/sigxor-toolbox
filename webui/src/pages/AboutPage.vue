@@ -1,4 +1,4 @@
-<script setup lang="ts">
+﻿<script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import BackButton from '@/components/chrome/BackButton.vue'
 import { ElMessage } from 'element-plus'
@@ -169,8 +169,7 @@ onBeforeUnmount(stopPolling)
       <div class="brand">燧岚工具箱</div>
       <p class="version">v{{ app.version }}</p>
       <p class="description">
-        把开发环境、熔岩环境、常用 Windows 系统工具与实用小工具收进同一个窗口，
-        并提供截图 OCR 与取色。
+        把开发环境、熔岩环境、常用 Windows 系统工具与实用小工具收进同一个窗口。
       </p>
       <el-descriptions :column="2" border>
         <el-descriptions-item label="运行时">{{ app.info?.runtime ?? '未知' }}</el-descriptions-item>

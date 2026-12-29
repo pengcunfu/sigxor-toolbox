@@ -1,4 +1,4 @@
-using DevEnv.Core.Components;
+
 
 namespace DevEnv.Core.Updates;
 
@@ -40,7 +40,7 @@ public static class UpdateStaging
         try
         {
             TryDeleteDirectory(staging);
-            ComponentInstaller.ExtractZipSafe(zipPath, staging);
+            PackageFiles.ExtractZipSafe(zipPath, staging);
 
             string root = LocatePayloadRoot(staging)
                 ?? throw new InvalidDataException($"更新包中缺少 {HostIdentity.ExecutableFileName}");

@@ -61,47 +61,6 @@ export interface OperationResult {
   message: string
 }
 
-export interface CaptureSettings {
-  enabled: boolean
-  modifier: string
-  allowBareBacktick: boolean
-}
-
-export interface UiSettings {
-  showNotifications: boolean
-  minimizeToTray?: boolean
-  silentStart?: boolean
-}
-
-/** 与 DevEnv.Host.SigXor.AppSettings（settings.json）同结构。 */
-export interface SigXorSettings {
-  autoStartEnabled: boolean
-  checkUpdatesOnStartup: boolean
-  trayHintShown: boolean
-  capture: CaptureSettings
-  ui: UiSettings
-  sigXorMigrated: boolean
-}
-
-export interface ComponentStatus {
-  id: string
-  name: string
-  installed: boolean
-  version: string | null
-  approximateBytes: number
-}
-
-export interface SigXorServiceStatus {
-  available: boolean
-  ocrReady?: boolean
-  ocrLegacy?: boolean
-  ocrSize?: number
-  ocrStatus?: string
-  ocrEngineInstalled?: boolean
-  components: ComponentStatus[]
-  shortcutHint?: string
-}
-
 export interface UpdateCheckResult {
   ok: boolean
   message: string
@@ -456,16 +415,6 @@ export interface Api {
   'window.hide': { params: void; result: OperationResult }
   'hotkeys.beginCapture': { params: void; result: OperationResult }
   'hotkeys.cancelCapture': { params: void; result: OperationResult }
-  'sigxor.settings.get': { params: void; result: SigXorSettings }
-  'sigxor.settings.save': { params: SigXorSettings; result: OperationResult }
-  'sigxor.service.status': { params: void; result: SigXorServiceStatus }
-  'sigxor.component.install': { params: { id: string }; result: OperationResult }
-  'sigxor.component.remove': { params: { id: string }; result: OperationResult }
-  'sigxor.component.openFolder': { params: { id: string }; result: OperationResult }
-  'sigxor.model.download': { params: { kind: 'ocr' }; result: OperationResult }
-  'sigxor.model.delete': { params: { kind: 'ocr' }; result: OperationResult }
-  'sigxor.model.openFolder': { params: { kind: 'ocr' }; result: OperationResult }
-  'sigxor.models.migrate': { params: void; result: OperationResult }
   'update.check': { params: void; result: UpdateCheckResult }
   'update.status': { params: void; result: UpdateStatus }
   'update.download': { params: void; result: OperationResult }
@@ -619,10 +568,6 @@ export interface EventMap {
   'hotkeys.captured': { hotkey: string }
   'hotkeys.cancelled': Record<string, never>
   'hotkeys.captureError': { message: string }
-  'sigxor.component.progress': { id: string; percent: number; message: string }
-  'sigxor.component.done': { id: string; ok: boolean; message: string }
-  'sigxor.model.progress': { kind: string; percent: number; message: string }
-  'sigxor.model.done': { kind: string; ok: boolean; message: string }
   'disk.scan.done': DiskScanResult
   'disk.progress': {
     percent: number

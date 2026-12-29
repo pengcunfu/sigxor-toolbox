@@ -5,7 +5,6 @@ using System.Text.Json;
 using DevEnv.Core;
 using DevEnv.Core.Services;
 using DevEnv.Host.Infrastructure;
-using DevEnv.Host.SigXor.Services;
 using DevEnv.Host.WebView;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
@@ -15,7 +14,7 @@ namespace DevEnv.Host.WebShell;
 
 /// <summary>
 /// 产品主窗口（Vue 壳）：系统标题栏 + 一个 WebView2。工具窗、设置与关于都在 SPA 内路由；
-/// 截图 / OCR / 取色浮层保持原生 WinForms 窗口。
+/// 界面全部在 SPA 内路由。
 /// </summary>
 public sealed class WebShellWindow : Forms.Form
 {

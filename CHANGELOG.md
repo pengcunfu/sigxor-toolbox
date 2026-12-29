@@ -1,8 +1,18 @@
-# Changelog
+﻿# Changelog
 
 本文件记录各版本变更。发布新版本时请在此补充条目，并打 Git 标签（如 `v1.0.1`）触发 Release 工作流。
 
 格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
+
+## [2.3.41] - 2026-12-29
+
+### Changed
+- 截屏功能（区域截图、OCR 文字识别、像素取色）独立为单独项目 SigCapture（`..\SigCapture`，显示名「燧岚截屏」，纯 .NET WinForms 托盘应用）：DevEnv 移除托盘「区域截图」入口、系统工具 `screenshot` / `sigxor_settings`、顶部菜单与设置页里的截屏相关项（设置页精简为「常规」「快捷键」两页签）
+
+### Removed
+- 移除内置 SigXor 截屏模块：删除 `DevEnv/SigXor` 全部源码（`SigXorHost`、选区 / 预览 / 工具条 / OCR 结果窗、OCR 引擎与模型管理、全局热键钩子、更新窗与自检探针）、`DevEnv.Core/SigXor/Toolkit`（`ShortcutDefinition`、`PixelRect`）与 `DevEnv.Tests/ShortcutDefinitionTests.cs`；`App.cs` 移除模块装配与探针分发，`TrayIconHost` 移除 `ScreenshotRequested`，`HostCallbacks` 移除截屏回调，`WebShellBridge` 移除 `sigxor.*` 全部 RPC 与组件 / 模型操作，`WebShellProbe` 去掉截屏设置与服务断言
+- 移除可选组件体系：删除 `DevEnv.Core/Components`（`ComponentCatalog` / `ComponentInstaller` / `ComponentLoader` / `ComponentStore` / `ComponentManifest`）、`scripts/package-components.ps1`、`DevEnv.csproj` 的 `RemoveOptionalComponentsFromPublish` 与 `RapidOcrNet` / `CommunityToolkit.Mvvm` 依赖；更新包校验与安全解压移到 `DevEnv.Core/Updates/PackageFiles.cs`，`CoreServices` 移除 `Components` / `ComponentsInstaller`，发布工作流不再产出组件 zip 与 `components.json`
+- 前端：删除 `sigxorSettings` store、`ServiceTab.vue` 与 `sigxor.*` 类型 / mock / 事件，设置页只保留常规与快捷键；同步更新 AGENTS.md、README.md 与 docs/agents；旧数据目录 `文档\FNSoftware\SigXor` 保留原样供 SigCapture 首次启动导入
 
 ## [2.3.40] - 2026-12-29
 

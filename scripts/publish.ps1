@@ -1,4 +1,4 @@
-# Framework-dependent publish (does not bundle .NET runtime). Target needs matching Desktop Runtime.
+﻿# Framework-dependent publish (does not bundle .NET runtime). Target needs matching Desktop Runtime.
 # Standalone use builds the NSIS installer into publish\release (only the setup exe is kept);
 # package-release.ps1 calls this script with -OutputDir to build the slim exe in a temp dir.
 # Usage: .\scripts\publish.ps1
@@ -108,8 +108,7 @@ Get-ChildItem -Path $OutputDir -Filter '*.pdb' -Recurse -ErrorAction SilentlyCon
 Get-ChildItem -Path $OutputDir -Filter '*.xml' -File -ErrorAction SilentlyContinue |
     Remove-Item -Force
 
-# 可选组件运行时资源：models 是 RapidOcrNet 的 AfterPublish 目标直接拷进来的，
-# 基础包不需要（OCR 组件 zip 里才带分类器）；onnxruntime .lib 只是导入库。
+# 清理发布目录里可能残留的第三方模型 / 导入库文件，保持只留 exe + NOTICE。
 $modelsDir = Join-Path $OutputDir 'models'
 if (Test-Path $modelsDir) { Remove-Item -Path $modelsDir -Recurse -Force }
 Get-ChildItem -Path $OutputDir -Filter 'onnxruntime*.lib' -File -ErrorAction SilentlyContinue |

@@ -4,17 +4,14 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import GeneralTab from '@/components/settings/GeneralTab.vue'
 import HotkeysTab from '@/components/settings/HotkeysTab.vue'
-import ServiceTab from '@/components/settings/ServiceTab.vue'
 import WindowsTabs from '@/components/ui/WindowsTabs.vue'
 import { useSettingsStore } from '@/stores/settings'
-import { useSigXorSettingsStore } from '@/stores/sigxorSettings'
 
 const route = useRoute()
 const router = useRouter()
 const settings = useSettingsStore()
-const sigxor = useSigXorSettingsStore()
 
-const tabs = ['general', 'hotkeys', 'service'] as const
+const tabs = ['general', 'hotkeys'] as const
 const initial = typeof route.query.tab === 'string' && tabs.includes(route.query.tab as typeof tabs[number])
   ? route.query.tab as typeof tabs[number]
   : 'general'
@@ -28,8 +25,6 @@ watch(activeTab, (tab) => {
 onMounted(async () => {
   if (!settings.config)
     await settings.load()
-  if (!sigxor.settings)
-    await sigxor.load()
 })
 
 async function saveAll() {
@@ -38,7 +33,6 @@ async function saveAll() {
     const results = await Promise.all([
       settings.save(true),
       settings.saveHotkeys(true),
-      sigxor.save(true),
     ])
     const failure = results.find((result) => result && !result.ok)
     if (failure) {
@@ -57,7 +51,7 @@ async function saveAll() {
     <header class="page-header">
       <div>
         <h1>设置</h1>
-        <p>常规、快捷键、服务与模型。所有改动保存后立即生效。</p>
+        <p>常规与快捷键。所有改动保存后立即生效。</p>
       </div>
       <div class="page-actions">
         <el-button
@@ -79,9 +73,6 @@ async function saveAll() {
       </el-tab-pane>
       <el-tab-pane label="快捷键" name="hotkeys" lazy>
         <HotkeysTab />
-      </el-tab-pane>
-      <el-tab-pane label="服务与模型" name="service" lazy>
-        <ServiceTab v-if="activeTab === 'service'" />
       </el-tab-pane>
     </WindowsTabs>
   </section>

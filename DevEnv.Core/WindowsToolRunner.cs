@@ -27,9 +27,6 @@ public static class WindowsToolRunner
         ("event", "事件查看器", "性能与监控", "查看系统事件日志"),
         ("info", "系统信息", "性能与监控", "查看系统详细信息"),
         ("planned_task", "计划任务", "性能与监控", "管理系统定时任务"),
-        // SigXor 模块并入后新增的文件与截图类工具
-        ("screenshot", "区域截图", "文件与截图", "截取屏幕区域，可提取文字或取色"),
-        ("sigxor_settings", "截屏设置", "文件与截图", "配置截图快捷键与 OCR 模型"),
     ];
 
     public static bool TryRun(string key, out string? error)
@@ -63,13 +60,6 @@ public static class WindowsToolRunner
                 case "uac": Execute("UserAccountControlSettings"); break;
                 case "hosts_editor":
                     HostCallbacks.OnActivateTab?.Invoke("tools/hosts");
-                    break;
-                // SigXor 模块：走 HostCallbacks 回到宿主，由宿主调模块能力
-                case "screenshot":
-                    HostCallbacks.OnOpenScreenshot?.Invoke();
-                    break;
-                case "sigxor_settings":
-                    HostCallbacks.OnOpenSigXorSettings?.Invoke(SettingsSection.Hotkeys);
                     break;
                 default:
                     error = $"未知工具: {key}";

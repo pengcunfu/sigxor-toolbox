@@ -1,4 +1,4 @@
-name: Release
+﻿name: Release
 
 # 发版前请同步：VERSION、DevEnv.csproj（Version 等）、CHANGELOG.md，再打标签 vX.Y.Z
 on:
@@ -154,8 +154,7 @@ jobs:
           choco install nsis -y --no-progress
           if ($LASTEXITCODE -ne 0) { throw "choco install nsis failed" }
 
-      # 完整发布资产：NSIS 安装包 + 便携 zip + 1 个组件 zip + latest.json/components.json。
-      # package-release.ps1 内部会再跑一次完整发布到临时目录，用于提取组件运行时资产。
+      # 完整发布资产：NSIS 安装包 + 便携 zip + latest.json。
       - name: Package release
         shell: pwsh
         run: |
@@ -177,9 +176,7 @@ jobs:
             "$releaseDir/DevEnv-$version-${{ env.RUNTIME }}.zip.sha256",
             "$releaseDir/DevEnv-$version-${{ env.RUNTIME }}-setup.exe",
             "$releaseDir/DevEnv-$version-${{ env.RUNTIME }}-setup.exe.sha256",
-            "$releaseDir/latest.json",
-            "$releaseDir/components.json",
-            "$releaseDir/DevEnv-component-ocr-$version.zip"
+            "$releaseDir/latest.json"
           )
           foreach ($path in $expected) {
             if (-not (Test-Path $path)) { throw "发布产物缺失: $path" }
@@ -196,10 +193,6 @@ jobs:
           $manifest = Get-Content "$releaseDir/latest.json" -Raw | ConvertFrom-Json
           if ($manifest.version -ne $version -or -not $manifest.url -or -not $manifest.sha256) {
             throw "latest.json 字段不完整"
-          }
-          $components = Get-Content "$releaseDir/components.json" -Raw | ConvertFrom-Json
-          if ($components.components.Count -ne 2) {
-            throw "components.json 应包含 2 个组件，实际 $($components.components.Count)"
           }
 
           Get-ChildItem -Path $releaseDir -File |
@@ -235,11 +228,8 @@ jobs:
             "$releaseDir/DevEnv-$version-${{ env.RUNTIME }}.zip.sha256",
             "$releaseDir/DevEnv-$version-${{ env.RUNTIME }}-setup.exe",
             "$releaseDir/DevEnv-$version-${{ env.RUNTIME }}-setup.exe.sha256",
-            "$releaseDir/latest.json",
-            "$releaseDir/components.json"
+            "$releaseDir/latest.json"
           )
-          $assets += Get-ChildItem -Path $releaseDir -Filter "DevEnv-component-*.zip" |
-            ForEach-Object { $_.FullName }
 
           $ghArgs = @('release', 'create', '${{ github.ref_name }}') + $assets + @(
             '--repo', '${{ github.repository }}',
@@ -258,5 +248,4 @@ jobs:
             artifacts/release/*.exe
             artifacts/release/*.sha256
             artifacts/release/latest.json
-            artifacts/release/components.json
           retention-days: 30

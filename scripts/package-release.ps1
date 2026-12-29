@@ -1,7 +1,7 @@
 ﻿# Build the release artifacts.
 # Default: NSIS installer only -> <OutputDir>\DevEnv-<ver>-win-x64-setup.exe.
-# -AllAssets: also emit the portable zip, component zips, latest.json and
-# components.json used by the GitHub Release / in-app updater (CI mode).
+# -AllAssets: also emit the portable zip and latest.json used by the GitHub
+# Release / in-app updater (CI mode).
 # Intermediate publish / staging directories live in %TEMP% and are removed, so
 # <OutputDir> only ever contains the final artifacts.
 # Usage:
@@ -14,8 +14,6 @@
 #   <OutputDir>\DevEnv-<ver>-win-x64.zip.sha256
 #   <OutputDir>\DevEnv-<ver>-win-x64-setup.exe
 #   <OutputDir>\DevEnv-<ver>-win-x64-setup.exe.sha256
-#   <OutputDir>\DevEnv-component-<ocr>-<ver>.zip
-#   <OutputDir>\components.json
 #   <OutputDir>\latest.json
 
 param(
@@ -99,7 +97,6 @@ New-Item -ItemType Directory -Force -Path $workRoot | Out-Null
 
 try {
     $appPublish = Join-Path $workRoot 'app-publish'
-    $fullPublish = Join-Path $workRoot 'full'
 
     Write-Host "== 1/4 发布瘦身单文件 =="
     & (Join-Path $PSScriptRoot 'publish.ps1') -Configuration $Configuration -Runtime $Runtime -OutputDir $appPublish
@@ -120,35 +117,7 @@ try {
     Write-Host "OK: $assemblyName.exe ProductVersion=$($exeInfo.ProductVersion), $exeMb MB"
 
     if ($AllAssets) {
-        Write-Host "== 2/4 完整发布（组件源） =="
-        & dotnet publish $project `
-            -c $Configuration `
-            -r $Runtime `
-            --no-self-contained `
-            -p:PublishSingleFile=false `
-            -p:DevEnvIncludeOptionalComponents=true `
-            -p:DebugType=None `
-            -p:DebugSymbols=false `
-            -p:Version=$semver `
-            -p:InformationalVersion=$semver `
-            -o $fullPublish `
-            --nologo
-        if ($LASTEXITCODE -ne 0) { throw "dotnet publish (full) failed" }
-
-        Get-ChildItem -Path $fullPublish -Filter '*.pdb' -Recurse -ErrorAction SilentlyContinue |
-            Remove-Item -Force
-        Get-ChildItem -Path $fullPublish -Filter '*.xml' -File -ErrorAction SilentlyContinue |
-            Remove-Item -Force
-
-        Write-Host "== 3/4 打包组件 =="
-        & (Join-Path $PSScriptRoot 'package-components.ps1') `
-            -FullPublishDir $fullPublish `
-            -Version $semver `
-            -OutputDir $OutputDir `
-            -Repository $Repository
-        if ($LASTEXITCODE -ne 0) { throw "package-components.ps1 failed" }
-
-        Write-Host "== 4/4 打包便携程序 =="
+        Write-Host "== 2/3 打包便携程序 =="
         $appStage = Join-Path $workRoot "app\DevEnv-$semver-$Runtime"
         New-Item -ItemType Directory -Force -Path $appStage | Out-Null
         Copy-Item -LiteralPath $appExe -Destination $appStage -Force

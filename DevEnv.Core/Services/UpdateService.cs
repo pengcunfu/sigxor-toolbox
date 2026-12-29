@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using System.Net.Http;
 using System.Text;
-using DevEnv.Core.Components;
+
 using DevEnv.Core.Models;
 using DevEnv.Core.Updates;
 
@@ -123,7 +123,7 @@ public sealed class UpdateService
 
                 // 已下载好的包校验通过就跳过下载（网络中断 / 程序重启后仍可继续）。
                 bool cached = File.Exists(zipPath)
-                    && await ComponentInstaller
+                    && await PackageFiles
                         .MatchesSha256Async(zipPath, manifest.Sha256)
                         .ConfigureAwait(false);
                 if (cached)
@@ -279,7 +279,7 @@ public sealed class UpdateService
         }
 
         _downloadProgress = 99;
-        if (!await ComponentInstaller.MatchesSha256Async(destination, manifest.Sha256).ConfigureAwait(false))
+        if (!await PackageFiles.MatchesSha256Async(destination, manifest.Sha256).ConfigureAwait(false))
         {
             TryDeleteFile(destination);
             throw new InvalidOperationException("更新包 SHA256 校验失败");
@@ -315,7 +315,7 @@ public sealed class UpdateService
                 if (_downloading)
                     return;
 
-                if (!await ComponentInstaller
+                if (!await PackageFiles
                         .MatchesSha256Async(zipPath, manifest.Sha256)
                         .ConfigureAwait(false))
                 {

@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -12,10 +12,10 @@
     <!-- 程序集名 / 进程名 / 产物名为 DevEnv（产出 DevEnv.exe），产品显示名仍是「燧岚工具箱」。
          用户数据目录仍是 文档\FNSoftware\DevEnv（见 DevEnv.Core.AppPaths），不要跟着改。 -->
     <AssemblyName>DevEnv</AssemblyName>
-    <Version>2.3.40</Version>
-    <AssemblyVersion>2.3.40.0</AssemblyVersion>
-    <FileVersion>2.3.40.0</FileVersion>
-    <InformationalVersion>2.3.40</InformationalVersion>
+    <Version>2.3.41</Version>
+    <AssemblyVersion>2.3.41.0</AssemblyVersion>
+    <FileVersion>2.3.41.0</FileVersion>
+    <InformationalVersion>2.3.41</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>燧岚工具箱</Product>
     <Company>燧岚</Company>
@@ -33,11 +33,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <!-- Vue 主界面使用 WebView2 承载单页应用。 -->
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3537.50" />
-    <!-- SigXor 模块（截图 OCR 取色） -->
-    <PackageReference Include="RapidOcrNet" Version="3.0.0" />
   </ItemGroup>
 
   <ItemGroup>
@@ -79,38 +76,6 @@
           BeforeTargets="PrepareForBuild"
           Condition="'$(SkipWebUiBuild)' != 'true' and '$(DEVENV_WEBUI_URL)' == '' and !Exists('$(MSBuildProjectDirectory)\..\webui\dist\index.html')">
     <Error Text="webui/dist/index.html not found. Run npm install &amp;&amp; npm run build in webui/, or run make webui." />
-  </Target>
-
-  <!--
-    可选组件瘦身：OCR 的运行时资产不在基础包里，
-    由 Release 的组件 zip 按需安装到 %LOCALAPPDATA%\DevEnv\Components。
-    源码仍保留 PackageReference 以便编译；这里在生成 deps.json 与单文件 bundle
-    之前把它们从发布列表移除。组件打包时用 -p:DevEnvIncludeOptionalComponents=true
-    关闭本 target，得到完整发布目录。
-  -->
-  <Target Name="RemoveOptionalComponentsFromPublish"
-          BeforeTargets="GeneratePublishDependencyFile;_ComputeFilesToBundle;_CopyResolvedFilesToPublishPreserveNewest"
-          Condition="'$(DevEnvIncludeOptionalComponents)' != 'true'">
-    <ItemGroup>
-      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)"
-          Condition="'%(Filename)%(Extension)' == 'RapidOcrNet.dll'
-                  or '%(Filename)%(Extension)' == 'SkiaSharp.dll'
-                  or '%(Filename)%(Extension)' == 'libSkiaSharp.dll'
-                  or '%(Filename)%(Extension)' == 'Clipper2Lib.dll'
-                  or '%(Filename)%(Extension)' == 'System.Numerics.Tensors.dll'
-                  or '%(Filename)%(Extension)' == 'Microsoft.ML.OnnxRuntime.dll'
-                  or '%(Filename)%(Extension)' == 'onnxruntime.dll'
-                  or '%(Filename)%(Extension)' == 'onnxruntime_providers_shared.dll'
-                  or '%(Filename)%(Extension)' == 'onnxruntime.lib'
-                  or '%(Filename)%(Extension)' == 'onnxruntime_providers_shared.lib'" />
-      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)"
-          Condition="$([System.String]::Copy('%(RelativePath)').StartsWith('models'))" />
-      <!-- TraceEvent 的本地调试符号与内核控制器包里带着三种架构的副本；
-           本程序只发布 win-x64，arm64 / x86 目录是纯体积负担（约 10 MB）。 -->
-      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)"
-          Condition="$([System.String]::Copy('%(RelativePath)').Replace('\','/').ToLowerInvariant().StartsWith('arm64/'))
-                  or $([System.String]::Copy('%(RelativePath)').Replace('\','/').ToLowerInvariant().StartsWith('x86/'))" />
-    </ItemGroup>
   </Target>
 
 </Project>

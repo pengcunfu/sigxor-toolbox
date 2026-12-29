@@ -1,16 +1,11 @@
-# 可选组件、自更新与安装程序参考
+﻿# 自更新与安装程序参考
 
-> AGENTS.md 的参考文档，覆盖可选组件分包、自研更新器、NSIS 安装程序与发布瘦身。
+> AGENTS.md 的参考文档，覆盖自研更新器、NSIS 安装程序与发布瘦身。
 > 通用硬性约定见 [AGENTS.md](../../AGENTS.md)。
 
 ## 可选组件
 
-- **基础包只带核心依赖**。以下两类重依赖不在 `DevEnv.exe` 里，改为从 GitHub Release 的组件 zip 按需安装：
-  - `ocr`：`RapidOcrNet` + `SkiaSharp` + `Clipper2` + `System.Numerics.Tensors` + `onnxruntime`（下载约 12 MB，安装后约 30 MB）
-- 源码仍保留这些 `PackageReference`（直接引用类型，去掉会破坏编译）；`DevEnv/DevEnv.csproj` 的 `RemoveOptionalComponentsFromPublish` target 在生成 deps.json 与单文件 bundle 之前把运行时文件剔除。组件打包用 `-p:DevEnvIncludeOptionalComponents=true` 的完整发布；不要用 `ExcludeAssets` 改编译引用。
-- 组件清单 `components.json` 与组件 zip 放在 GitHub Release；App 通过 `https://github.com/pengcunfu/devenv.cn/releases/latest/download/components.json` 读取，支持 `urls` 数组回退镜像，`DEVENV_COMPONENTS_MANIFEST` 可覆盖地址。安装目录是 `文档\FNSoftware\DevEnv\AppData\Components\<id>\<version>`，状态在 `state.json`；下载校验 SHA256，解压做 zip-slip 校验。
-- 运行时由 `DevEnv.Core/Components/ComponentLoader` 的默认 `AssemblyLoadContext.Resolving` 从组件目录加载托管 DLL；**不要**调用 `SetDefaultDllDirectories` 改进程级 DLL 搜索路径。OCR 组件目录内带完整 `onnxruntime` 闭包，原生 DLL 与托管 DLL 放在同一个组件目录。
-- 缺组件时：截图 OCR 给出“请到 设置 → 服务与模型 下载”的提示，不构造引擎。语音输入已独立为单独项目，DevEnv 不再包含语音引擎组件。
+DevEnv 当前没有可选组件：OCR（截屏）已随 SigCapture 独立，语音输入已独立为单独项目，文件快速预览已独立为 SigXorQuickLook。`DevEnv.Core/Components` 与 `components.json` 组件包已删除，发布流程不再产出组件 zip；更新包校验与安全解压工具保留在 `DevEnv.Core/Updates/PackageFiles.cs`。
 
 ## 自更新
 
@@ -21,12 +16,12 @@
 
 ## Windows 安装程序（NSIS）
 
-- `scripts/installer.nsi` 生成 `DevEnv-<ver>-win-x64-setup.exe`；CI 发布时与便携 zip、组件 zip 和清单一起上传，本地打包默认只保留安装程序。
+- `scripts/installer.nsi` 生成 `DevEnv-<ver>-win-x64-setup.exe`；CI 发布时与便携 zip、`latest.json` 一起上传，本地打包默认只保留安装程序。
 - 固定安装到 `%LOCALAPPDATA%\Programs\DevEnv`（`RequestExecutionLevel user`，无需管理员，内置自更新可直接替换文件），创建开始菜单快捷方式与可选桌面快捷方式，写入 HKCU 卸载信息。
 - 安装 / 卸载前用 taskkill 关闭运行实例；安装入口检测 x64 与 .NET 10 Desktop Runtime（缺失时可打开下载页）；卸载默认保留 `文档\FNSoftware\DevEnv` 与 `文档\FNSoftware\SigXor`，用户选择时才删除。
-- `scripts/package-release.ps1` 默认只构建安装程序（自动查找 `NSIS_DIR`、`D:\App\Package\NSIS3.11`、Program Files 下的 makensis，也可传 `-NsisDir`）；中间发布 / 暂存目录位于 `%TEMP%` 并自动清理，输出目录只留最终产物。CI 传 `-AllAssets` 时额外生成便携 zip、组件 zip、`latest.json`、`components.json` 与 SHA256；缺 NSIS 时用 Chocolatey 安装。
+- `scripts/package-release.ps1` 默认只构建安装程序（自动查找 `NSIS_DIR`、`D:\App\Package\NSIS3.11`、Program Files 下的 makensis，也可传 `-NsisDir`）；中间发布 / 暂存目录位于 `%TEMP%` 并自动清理，输出目录只留最终产物。CI 传 `-AllAssets` 时额外生成便携 zip、`latest.json` 与 SHA256；缺 NSIS 时用 Chocolatey 安装。
 - `.nsi` 含中文，必须以 UTF-8 BOM 保存。
 
 ## 发布瘦身
 
-`DevEnv.csproj` 的 `RemoveOptionalComponentsFromPublish` 会剔除可选组件资产与 TraceEvent 的 arm64 / x86 原生副本。不要为了“完整性”把它们加回基础包；组件 zip 仍用 `-p:DevEnvIncludeOptionalComponents=true` 完整发布。
+`DevEnv.csproj` 不再引用 RapidOcrNet / CommunityToolkit.Mvvm，发布目录保持精简（`DevEnv.exe` + `NOTICE`）。不要为了“完整性”把已独立模块的依赖加回基础包。

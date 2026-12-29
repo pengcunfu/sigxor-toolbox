@@ -3,7 +3,7 @@ using Forms = System.Windows.Forms;
 namespace DevEnv.Host.Infrastructure;
 
 /// <summary>
-/// 托盘图标（System.Windows.Forms.NotifyIcon）：主程序常驻托盘，右键菜单提供显示主窗口 / 区域截图 / 退出。
+/// 托盘图标（System.Windows.Forms.NotifyIcon）：主程序常驻托盘，右键菜单提供显示主窗口 / 退出。
 /// </summary>
 internal sealed class TrayIconHost : IDisposable
 {
@@ -13,9 +13,6 @@ internal sealed class TrayIconHost : IDisposable
     /// <summary>右键菜单「显示主窗口」与单击托盘：打开启动器（主窗口）。</summary>
     public event Action? MainWindowRequested;
     public event Action? ExitRequested;
-
-    /// <summary>SigXor 模块：开始区域截图。</summary>
-    public event Action? ScreenshotRequested;
 
     public TrayIconHost(string text, System.Drawing.Icon? icon)
     {
@@ -27,8 +24,6 @@ internal sealed class TrayIconHost : IDisposable
         };
 
         _menu.Items.Add("显示主窗口", null, (_, _) => Raise(MainWindowRequested));
-        _menu.Items.Add(new Forms.ToolStripSeparator());
-        _menu.Items.Add("区域截图", null, (_, _) => Raise(ScreenshotRequested));
         _menu.Items.Add(new Forms.ToolStripSeparator());
         _menu.Items.Add("退出", null, (_, _) => Raise(ExitRequested));
         _notifyIcon.ContextMenuStrip = _menu;

@@ -5,7 +5,6 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using DevEnv.Core;
-using DevEnv.Core.Components;
 using DevEnv.Core.DiskCleaner.Models;
 using DevEnv.Core.FileTools.Models;
 using DevEnv.Core.FileTools.Services;
@@ -14,17 +13,14 @@ using DevEnv.Core.Models;
 using DevEnv.Core.NetworkRepair.Models;
 using DevEnv.Core.NetworkWatch.Models;
 using DevEnv.Core.ServiceWatch.Models;
-using DevEnv.Core.Services;
 using DevEnv.Core.SigXor;
+using DevEnv.Core.Services;
 using DevEnv.Core.SystemMonitor.Models;
 using DevEnv.Core.SystemInfo.Services;
 using DevEnv.Core.TextTools.Services;
 using DevEnv.Core.Wifi.Models;
 using DevEnv.Core.Wifi.Services;
 using DevEnv.Host.Infrastructure;
-using DevEnv.Host.SigXor;
-using DevEnv.Host.SigXor.Services;
-using DevEnv.Host.SigXor.Toolkit.Ocr;
 using DevEnv.Host.Themes;
 using Microsoft.Web.WebView2.Core;
 
@@ -230,77 +226,6 @@ internal sealed class WebShellBridge : IDisposable
                 PostEvent("hotkeys.cancelled", new { });
                 return new OperationDto { Ok = true, Message = "已取消录制" };
             }
-
-            case "sigxor.settings.get":
-            {
-                SigXorHost? sigxor = HostApplication.Current?.SigXorModule;
-                return sigxor?.GetSettingsSnapshot() ?? new AppSettings();
-            }
-
-            case "sigxor.settings.save":
-            {
-                SigXorHost? sigxor = HostApplication.Current?.SigXorModule;
-                if (sigxor is null)
-                    return new OperationDto { Ok = false, Message = "SigXor 模块尚未初始化" };
-
-                AppSettings? incoming = parameters is { } element
-                    ? JsonSerializer.Deserialize<AppSettings>(element.GetRawText(), JsonOptions)
-                    : null;
-                if (incoming is null)
-                    return new OperationDto { Ok = false, Message = "缺少设置参数" };
-
-                try
-                {
-                    sigxor.ApplySettings(incoming);
-                    return new OperationDto { Ok = true, Message = "已保存" };
-                }
-                catch (Exception ex)
-                {
-                    return new OperationDto { Ok = false, Message = ex.Message };
-                }
-            }
-
-            case "sigxor.service.status":
-            {
-                SigXorHost? sigxor = HostApplication.Current?.SigXorModule;
-                return sigxor is null
-                    ? new { available = false, components = Array.Empty<object>() }
-                    : BuildSigXorStatus(sigxor);
-            }
-
-            case "sigxor.component.install":
-            {
-                ComponentDefinition? definition = ComponentCatalog.Find(GetString(parameters, "id"));
-                if (definition is null)
-                    return new OperationDto { Ok = false, Message = "未知组件" };
-                _ = InstallComponentAsync(definition);
-                return new OperationDto { Ok = true, Message = $"开始安装 {definition.DisplayName}" };
-            }
-
-            case "sigxor.component.remove":
-                return RemoveComponent(GetString(parameters, "id") ?? "");
-
-            case "sigxor.component.openFolder":
-                return OpenComponentFolder(GetString(parameters, "id") ?? "");
-
-            case "sigxor.model.download":
-            {
-                string kind = GetString(parameters, "kind") ?? "";
-                if (!string.Equals(kind, "ocr", StringComparison.OrdinalIgnoreCase))
-                    return new OperationDto { Ok = false, Message = "未知模型类型" };
-                _ = DownloadModelAsync(kind);
-                return new OperationDto { Ok = true, Message = "开始下载模型" };
-            }
-
-            case "sigxor.model.delete":
-                return DeleteModel(GetString(parameters, "kind") ?? "");
-
-            case "sigxor.model.openFolder":
-                return OpenModelFolder(GetString(parameters, "kind") ?? "");
-
-            case "sigxor.models.migrate":
-                _ = MigrateModelsAsync();
-                return new OperationDto { Ok = true, Message = "开始迁移旧版模型" };
 
             case "sysinfo.get":
             {
@@ -1231,70 +1156,6 @@ internal sealed class WebShellBridge : IDisposable
         }
     }
 
-    private static object BuildSigXorStatus(SigXorHost sigxor)
-    {
-        var components = ComponentCatalog.All
-            .Select(definition =>
-            {
-                string? version = CoreServices.Components.GetInstalledVersion(definition.Id);
-                return new
-                {
-                    id = definition.Id,
-                    name = definition.DisplayName,
-                    installed = version is not null,
-                    version,
-                    approximateBytes = definition.ApproximateBytes,
-                };
-            })
-            .ToList();
-
-        return new
-        {
-            available = true,
-            ocrReady = OcrModelManager.IsReady,
-            ocrLegacy = OcrModelManager.IsUsingLegacy,
-            ocrSize = OcrModelManager.GetSizeOnDisk(),
-            ocrStatus = OcrModelManager.StatusText,
-            ocrEngineInstalled = CoreServices.Components.IsInstalled(ComponentCatalog.Ocr),
-            components,
-            shortcutHint = sigxor.CurrentShortcutHint,
-        };
-    }
-
-    private async Task InstallComponentAsync(ComponentDefinition definition)
-    {
-        var progress = new Progress<ComponentProgress>(item =>
-            PostEventSafe("sigxor.component.progress", new
-            {
-                id = definition.Id,
-                percent = item.Percent,
-                message = item.Message,
-            }));
-
-        try
-        {
-            await CoreServices.ComponentsInstaller.InstallAsync(definition.Id, progress);
-            if (CoreServices.Components.GetDirectory(definition.Id) is { } directory)
-                ComponentLoader.Register(directory);
-            PostEventSafe("sigxor.component.done", new
-            {
-                id = definition.Id,
-                ok = true,
-                message = $"{definition.DisplayName} 安装完成",
-            });
-        }
-        catch (Exception ex)
-        {
-            PostEventSafe("sigxor.component.done", new
-            {
-                id = definition.Id,
-                ok = false,
-                message = ex.Message,
-            });
-        }
-    }
-
-
     private async Task DiagnoseNetworkAsync()
     {
         try
@@ -1337,109 +1198,6 @@ internal sealed class WebShellBridge : IDisposable
 
     private static OperationDto ToOperation(OperationResult result) =>
         new() { Ok = result.Ok, Message = result.DisplayMessage };
-
-    private static OperationDto RemoveComponent(string id)
-    {
-        ComponentDefinition? definition = ComponentCatalog.Find(id);
-        if (definition is null)
-            return new OperationDto { Ok = false, Message = "未知组件" };
-
-        if (!CoreServices.ComponentsInstaller.Remove(definition.Id, out string? error))
-            return new OperationDto { Ok = false, Message = error ?? "删除组件失败" };
-
-        return new OperationDto { Ok = true, Message = $"{definition.DisplayName} 已删除" };
-    }
-
-    private static OperationDto OpenComponentFolder(string id)
-    {
-        ComponentDefinition? definition = ComponentCatalog.Find(id);
-        if (definition is null)
-            return new OperationDto { Ok = false, Message = "未知组件" };
-
-        string directory = CoreServices.Components.GetDirectory(definition.Id)
-                           ?? CoreServices.Components.GetComponentRoot(definition.Id);
-        try
-        {
-            Directory.CreateDirectory(directory);
-            Process.Start(new ProcessStartInfo("explorer.exe", $"\"{directory}\"") { UseShellExecute = true });
-            return new OperationDto { Ok = true, Message = "已打开组件目录" };
-        }
-        catch (Exception ex)
-        {
-            return new OperationDto { Ok = false, Message = ex.Message };
-        }
-    }
-
-    private async Task DownloadModelAsync(string kind)
-    {
-        try
-        {
-            var status = new Progress<string>(message =>
-                PostEventSafe("sigxor.model.progress", new { kind, percent = -1, message }));
-            bool ocrOk = await OcrModelManager.EnsureReadyAsync(((IProgress<string>)status).Report);
-            PostEventSafe("sigxor.model.done", new
-            {
-                kind,
-                ok = ocrOk,
-                message = ocrOk ? "OCR 模型已就绪" : "OCR 模型下载失败",
-            });
-        }
-        catch (Exception ex)
-        {
-            PostEventSafe("sigxor.model.done", new { kind, ok = false, message = ex.Message });
-        }
-    }
-
-    private static OperationDto DeleteModel(string kind)
-    {
-        if (string.Equals(kind, "ocr", StringComparison.OrdinalIgnoreCase))
-        {
-            return OcrModelManager.Delete(out string? ocrError)
-                ? new OperationDto { Ok = true, Message = "OCR 模型已删除" }
-                : new OperationDto { Ok = false, Message = ocrError ?? "删除模型失败" };
-        }
-
-        return new OperationDto { Ok = false, Message = "未知模型类型" };
-    }
-
-    private static OperationDto OpenModelFolder(string kind)
-    {
-        try
-        {
-            if (string.Equals(kind, "ocr", StringComparison.OrdinalIgnoreCase))
-                OcrModelManager.OpenFolder();
-            else
-                return new OperationDto { Ok = false, Message = "未知模型类型" };
-
-            return new OperationDto { Ok = true, Message = "已打开模型目录" };
-        }
-        catch (Exception ex)
-        {
-            return new OperationDto { Ok = false, Message = ex.Message };
-        }
-    }
-
-    private async Task MigrateModelsAsync()
-    {
-        var status = new Progress<string>(message =>
-            PostEventSafe("sigxor.model.progress", new { kind = "migrate", percent = -1, message }));
-
-        try
-        {
-            bool ocr = await OcrModelManager.MigrateFromLegacyAsync(
-                ((IProgress<string>)status).Report);
-            PostEventSafe("sigxor.model.done", new
-            {
-                kind = "migrate",
-                ok = ocr,
-                message = ocr ? "OCR 模型迁移完成" : "未找到可迁移的旧版 OCR 模型",
-            });
-        }
-        catch (Exception ex)
-        {
-            PostEventSafe("sigxor.model.done", new { kind = "migrate", ok = false, message = ex.Message });
-        }
-    }
 
     private void PostEventSafe(string name, object payload)
     {

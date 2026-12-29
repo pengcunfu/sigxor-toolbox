@@ -21,12 +21,4 @@ public static class HostCallbacks
     public static Action? OnGlobalHotkeysChanged { get; set; }
     public static Action<string>? SetClipboardText { get; set; }
     public static Action<bool>? RestartElevated { get; set; }
-
-    // SigXor 模块（区域截图 OCR 取色）
-    /// <summary>开始区域截图（选区 → OCR / 取色 / 保存）。</summary>
-    public static Action? OnOpenScreenshot { get; set; }
-    /// <summary>打开模块设置页的指定页签（常规 / 快捷键 / 服务与模型）。</summary>
-    public static Action<SettingsSection>? OnOpenSigXorSettings { get; set; }
-    /// <summary>打开模块更新窗口。</summary>
-    public static Action? OnOpenSigXorUpdate { get; set; }
 }

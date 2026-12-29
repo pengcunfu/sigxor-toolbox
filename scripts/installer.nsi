@@ -251,9 +251,8 @@ Section "Uninstall"
     DeleteRegKey HKCU "${PRODUCT_UNINST_KEY}"
 
     MessageBox MB_YESNO|MB_ICONQUESTION \
-        "是否同时删除用户配置与数据？$\r$\n$\r$\n包括 文档\FNSoftware\DevEnv、文档\FNSoftware\SigXor 与本地缓存。$\r$\n选择「否」将保留这些数据，重新安装后可继续使用。" \
+        "是否同时删除用户配置与数据？$\r$\n$\r$\n包括 文档\FNSoftware\DevEnv 与本地缓存。$\r$\n选择「否」将保留这些数据，重新安装后可继续使用。" \
         /SD IDNO IDNO +4
     RMDir /r "$DOCUMENTS\FNSoftware\DevEnv"
-    RMDir /r "$DOCUMENTS\FNSoftware\SigXor"
     RMDir /r "$LOCALAPPDATA\DevEnv"
 SectionEnd

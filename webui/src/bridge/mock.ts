@@ -42,30 +42,6 @@ export function handleMockRequest(request: { id: number; method: string; params?
       emitMockEvent('hotkeys.cancelled', {})
       return { ok: true, message: '已取消（浏览器模拟）' }
 
-    case 'sigxor.settings.get':
-      return mockSigXorSettings()
-
-    case 'sigxor.settings.save':
-      return { ok: true, message: 'SigXor 设置已保存（浏览器模拟）' }
-
-    case 'sigxor.service.status':
-      return mockSigXorStatus()
-
-    case 'sigxor.component.install':
-      return { ok: true, message: '开始安装（浏览器模拟）' }
-
-    case 'sigxor.component.remove':
-      return { ok: true, message: '组件已删除（浏览器模拟）' }
-
-    case 'sigxor.component.openFolder':
-    case 'sigxor.model.openFolder':
-      return { ok: true, message: '已打开目录（浏览器模拟）' }
-
-    case 'sigxor.model.download':
-    case 'sigxor.model.delete':
-    case 'sigxor.models.migrate':
-      return { ok: true, message: '操作已开始（浏览器模拟）' }
-
     case 'update.check':
       return {
         ok: true,
@@ -557,32 +533,6 @@ function stopMockMonitorStream() {
   if (mockMonitorTimer !== undefined) {
     window.clearTimeout(mockMonitorTimer)
     mockMonitorTimer = undefined
-  }
-}
-
-function mockSigXorSettings() {
-  return {
-    autoStartEnabled: true,
-    checkUpdatesOnStartup: true,
-    trayHintShown: false,
-    capture: { enabled: true, modifier: 'alt', allowBareBacktick: false },
-    ui: { showNotifications: true, minimizeToTray: true, silentStart: true },
-    sigXorMigrated: true,
-  }
-}
-
-function mockSigXorStatus() {
-  return {
-    available: true,
-    ocrReady: true,
-    ocrLegacy: false,
-    ocrSize: 31457280,
-    ocrStatus: 'OCR 模型已就绪',
-    ocrEngineInstalled: true,
-    components: [
-      { id: 'ocr', name: 'OCR 引擎', installed: true, version: '1.4.2', approximateBytes: 11700000 },
-    ],
-    shortcutHint: '截屏：Alt + `。',
   }
 }
 

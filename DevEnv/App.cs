@@ -9,8 +9,6 @@ using DevEnv.Core.NetworkRepair.Services;
 using DevEnv.Core.Services;
 using DevEnv.Core.Updates;
 using DevEnv.Host.Infrastructure;
-using DevEnv.Host.SigXor;
-using DevEnv.Host.SigXor.Diagnostics;
 using DevEnv.Host.Themes;
 using DevEnv.Host.WebShell;
 using DevEnv.Host.Windows;
@@ -19,7 +17,7 @@ using Forms = System.Windows.Forms;
 namespace DevEnv.Host;
 
 /// <summary>
-/// WinForms 宿主消息循环：探针分发、托盘、全局热键、单实例与 SigXor 装配。
+/// WinForms 宿主消息循环：探针分发、托盘、全局热键与单实例。
 /// 关闭主窗只是隐藏（进托盘），只有显式退出或自更新才真正结束进程。
 /// 主界面是 <see cref="WebShellWindow"/>（单个 WebView2 承载 Vue SPA），不再依赖 WPF。
 /// </summary>
@@ -27,19 +25,15 @@ public partial class HostApplication : Forms.ApplicationContext
 {
     private const int HwndMessage = -3;
 
-    /// <summary>进程内唯一的宿主实例；bridge 通过它读取 SigXor 模块。</summary>
+    /// <summary>进程内唯一的宿主实例。</summary>
     public static HostApplication? Current { get; private set; }
 
     /// <summary>仅用于 RegisterHotKey 的消息窗口，不承载任何功能页面。</summary>
     private MessageWindow? _hotkeyHost;
     private TrayIconHost? _tray;
     private GlobalHotkeys? _hotkeys;
-    private SigXorHost? _sigXor;
     private bool _exiting;
     private bool _idleScheduled;
-
-    /// <summary>WebUI bridge 读取 SigXor 设置 / 服务状态用的模块入口。</summary>
-    internal SigXorHost? SigXorModule => _sigXor;
 
     public HostApplication(string[] args)
     {
@@ -55,33 +49,6 @@ public partial class HostApplication : Forms.ApplicationContext
             e.SetObserved();
         };
 
-        // SigXor 模块自检探针：独立进程跑完检查即退出，不建窗口。
-        int checkIndex = IndexOfArg(args, SigXorDiagnostics.Argument);
-        if (checkIndex >= 0)
-        {
-            string reportPath = NextArg(args, checkIndex);
-            RunSigXorDiagnostics(reportPath);
-            return;
-        }
-
-        int smokeIndex = IndexOfArg(args, SigXorSmokeProbe.Argument);
-        if (smokeIndex >= 0)
-        {
-            string reportPath = NextArg(args, smokeIndex);
-            Finish(SigXorSmokeProbe.Run(
-                string.IsNullOrWhiteSpace(reportPath) ? [] : [reportPath]));
-            return;
-        }
-
-        int themeIndex = IndexOfArg(args, SigXorThemeProbe.Argument);
-        if (themeIndex >= 0)
-        {
-            string reportPath = NextArg(args, themeIndex);
-            Finish(SigXorThemeProbe.Run(
-                string.IsNullOrWhiteSpace(reportPath) ? [] : [reportPath]));
-            return;
-        }
-
         // Vue 单页壳自检：窗口 / Bridge / 菜单 / 设置 / 主题 / RPC 往返
         int webUiCheckIndex = IndexOfArg(args, WebShellProbe.Argument);
         if (webUiCheckIndex >= 0)
@@ -90,7 +57,7 @@ public partial class HostApplication : Forms.ApplicationContext
             return;
         }
 
-        // Vue 壳完整自检：额外初始化 SigXor，验证真实设置与服务状态
+        // Vue 壳完整自检：额外验证工具页、RPC 与设置保存往返
         int webUiFullCheckIndex = IndexOfArg(args, WebShellProbe.FullArgument);
         if (webUiFullCheckIndex >= 0)
         {
@@ -103,6 +70,7 @@ public partial class HostApplication : Forms.ApplicationContext
         [
             "--shortcuts-check", "--windows-check", "--settings-check",
             "--network-repair-check", "--arp-guard-check",
+            "--sigxor-check", "--sigxor-smoke", "--sigxor-theme-smoke",
         ];
         int retiredIndex = Array.FindIndex(
             args, a => retiredProbes.Contains(a, StringComparer.OrdinalIgnoreCase));
@@ -203,15 +171,6 @@ public partial class HostApplication : Forms.ApplicationContext
         // 单击托盘 / 「显示主窗口」= 打开主窗口
         _tray.MainWindowRequested += () => UiDispatcher.Post(ShowMainWindow);
         _tray.ExitRequested += ExitApp;
-
-        // SigXor 模块：区域截图 OCR 取色
-        _sigXor = new SigXorHost();
-        _sigXor.NotificationRequested += (_, message) =>
-            UiDispatcher.Post(() => _tray?.ShowBalloon(message, Forms.ToolTipIcon.Info));
-        _sigXor.Initialize();
-        StartupTrace.Mark("SigXor.Initialize");
-
-        _tray.ScreenshotRequested += () => UiDispatcher.Post(() => _sigXor?.StartCapture());
 
         var startPage = Environment.GetEnvironmentVariable("DEVENV_START_PAGE");
 
@@ -342,22 +301,6 @@ public partial class HostApplication : Forms.ApplicationContext
         Environment.Exit(exitCode);
     }
 
-    private void RunSigXorDiagnostics(string reportPath)
-    {
-        int exitCode = 1;
-        try
-        {
-            exitCode = SigXorDiagnostics.Run(
-                string.IsNullOrWhiteSpace(reportPath) ? [] : [reportPath]);
-        }
-        catch (Exception ex)
-        {
-            try { File.WriteAllText(reportPath, $"FATAL {ex}"); } catch { }
-        }
-
-        Finish(exitCode);
-    }
-
     /// <summary>Vue 壳自检：初始化 Core 后跑窗口 / Bridge / 路由 / 主题检查，写完报告退出。</summary>
     private async void RunWebShellProbeAsync(string reportPath)
     {
@@ -386,11 +329,10 @@ public partial class HostApplication : Forms.ApplicationContext
         Finish(exitCode);
     }
 
-    /// <summary>Vue 壳完整自检：初始化 SigXor 后验证真实设置、服务状态与 WebView2。</summary>
+    /// <summary>Vue 壳完整自检：验证工具页、RPC 往返与设置保存。</summary>
     private async void RunWebShellFullProbeAsync(string reportPath)
     {
         int exitCode = 1;
-        SigXorHost? sigXor = null;
         try
         {
             CoreServices.Initialize();
@@ -400,13 +342,10 @@ public partial class HostApplication : Forms.ApplicationContext
 
             // 允许 SendInput 注入按键，完整自检用它验证快捷键录制
             Environment.SetEnvironmentVariable("DEVENV_ALLOW_INJECTED_HOTKEYS", "1");
-            sigXor = new SigXorHost();
-            _sigXor = sigXor;
-            sigXor.Initialize(silent: true);
 
             exitCode = await WebShellProbe.RunAsync(
                 string.IsNullOrWhiteSpace(reportPath) ? [] : [reportPath],
-                expectSigXor: true);
+                extended: true);
         }
         catch (Exception ex)
         {
@@ -420,13 +359,6 @@ public partial class HostApplication : Forms.ApplicationContext
                 // 报告写不出去时仍以非零退出码结束
             }
         }
-        finally
-        {
-            try { sigXor?.Dispose(); } catch { /* 退出路径 */ }
-            if (ReferenceEquals(_sigXor, sigXor))
-                _sigXor = null;
-        }
-
         Finish(exitCode);
     }
 
@@ -507,7 +439,6 @@ public partial class HostApplication : Forms.ApplicationContext
             _hotkeyHost = null;
 
             WebShellHost.Close();
-            try { _sigXor?.Dispose(); } catch { /* 已在退出路径 */ }
         }
         catch (Exception ex)
         {
@@ -675,21 +606,6 @@ public partial class HostApplication : Forms.ApplicationContext
         HostCallbacks.OnShowMonitorWindow += () =>
             UiDispatcher.Post(() => OpenFeatureOrLauncher("network"));
 
-        // SigXor 模块接线：核心层与工具目录通过 HostCallbacks 触发模块能力
-        HostCallbacks.OnOpenScreenshot += () => UiDispatcher.Post(() => _sigXor?.StartCapture());
-        HostCallbacks.OnOpenSigXorSettings += section => UiDispatcher.Post(() => OpenSigXorSettingsTab(section));
-        HostCallbacks.OnOpenSigXorUpdate += () => UiDispatcher.Post(() => _sigXor?.OpenUpdateWindow());
-    }
-
-    private void OpenSigXorSettingsTab(SettingsSection section)
-    {
-        string tab = section switch
-        {
-            SettingsSection.Hotkeys => "hotkeys",
-            SettingsSection.Service => "service",
-            _ => "general",
-        };
-        WebShellHost.Open("/settings?tab=" + tab);
     }
 
     private static void RestartProcess(bool asAdmin)

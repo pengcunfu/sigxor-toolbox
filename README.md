@@ -1,4 +1,4 @@
-<p align="center">
+﻿<p align="center">
   <img src="assets/brand/logo-flat-256.png" width="96" alt="燧岚工具箱 Logo">
 </p>
 
@@ -21,7 +21,7 @@
 
 燧岚工具箱（项目代号 DevEnv）是一个面向 Windows 的开源桌面工具集。产品显示名是 **燧岚工具箱**，程序集名、进程名与可执行文件为 `DevEnv`（`DevEnv.exe`），发布资产前缀为 `DevEnv`，官网与文档站为 **[devenv.cn](https://devenv.cn/)**。
 
-界面由一个 WinForms 薄宿主承载 **Vue 3 单页应用**（单个 WebView2），进程内通过 WebMessage JSON-RPC 调用 `DevEnv.Core` 服务层，没有本地 HTTP 服务。截图 / OCR / 取色浮层保持原生 WinForms / GDI+。
+界面由一个 WinForms 薄宿主承载 **Vue 3 单页应用**（单个 WebView2），进程内通过 WebMessage JSON-RPC 调用 `DevEnv.Core` 服务层，没有本地 HTTP 服务。
 
 ## 功能特性
 
@@ -45,7 +45,6 @@
 ### 媒体与效率
 
 - **熔岩剪贴板**：文本与图片历史，`Ctrl+Space` 直达
-- **截图 OCR / 取色**：原生浮层，模型按需下载
 - **应用内更新**：检查版本、下载校验 SHA256、替换重启，失败自动回滚
 
 ## 下载与安装
@@ -62,8 +61,6 @@
 - Windows 10 或 Windows 11（x64）
 - [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0)（安装程序会检测并提示）
 - WebView2 Runtime（Windows 11 通常已内置）
-
-OCR 属于可选组件，首次使用或到「设置 → 服务与模型」按需下载，基础安装包保持精简。
 
 ## 快速上手
 
@@ -89,7 +86,7 @@ OCR 属于可选组件，首次使用或到「设置 → 服务与模型」按�
 | 路径 | 说明 |
 |------|------|
 | `DevEnv/` | WinForms 宿主：主窗口（WebView2）、托盘、热键、原生浮层、更新器入口 |
-| `DevEnv.Core/` | 应用服务层：环境、网络、进程、更新、可选组件 |
+| `DevEnv.Core/` | 应用服务层：环境、网络、进程、更新 |
 | `DevEnv.Tests/` | xunit 单元测试（只引用 `DevEnv.Core`） |
 | `webui/` | 主界面的 Vue 单页应用与工具页面 |
 | `website/` | 官网与文档站（devenv.cn） |
@@ -144,12 +141,12 @@ make package   # 便携 zip + NSIS 安装程序 + 组件包 + latest.json
 - 提交信息使用中文，格式为「`类型: 标题`」加正文说明
 - 服务层逻辑改动请补充单元测试
 - 修改功能时同步更新 `CHANGELOG.md` 与 `website/guide/`
-- 新功能按 `DevEnv.Core/<模块>` + `webui/src/tools/<模块>` 放置，不恢复独立进程或本地原生工具窗（截图 / OCR / 取色浮层除外）
+- 新功能按 `DevEnv.Core/<模块>` + `webui/src/tools/<模块>` 放置，不恢复独立进程或本地原生工具窗
 
 ## 安全与隐私
 
 - 所有用户数据保存在本机 `文档\FNSoftware\DevEnv\`，程序不收集、不上传使用数据
-- 联网仅用于检查更新、下载可选组件，以及翻译窗口加载你选择的翻译站点
+- 联网仅用于检查更新与翻译窗口加载你选择的翻译站点
 - Hosts 编辑、断网修复与部分右键菜单操作按需通过 UAC 提权，主程序保持普通权限
 - **文件粉碎不可恢复**，操作前请确认目标路径；程序会拒绝磁盘根目录与系统关键目录
 

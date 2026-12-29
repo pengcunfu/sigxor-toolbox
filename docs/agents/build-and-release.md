@@ -1,4 +1,4 @@
-# 构建、测试与发布参考
+﻿# 构建、测试与发布参考
 
 > AGENTS.md 的参考文档，覆盖日常命令、版本号校验、发布参数、测试约定与发版后同步官网。
 > 通用硬性约定见 [AGENTS.md](../../AGENTS.md)。
@@ -21,7 +21,7 @@ make deploy-web                   # 官网 / 文档站构建并部署到 Cloudfl
 
 调试主程序时可用环境变量直接启动到指定页：`DEVENV_START_PAGE=lava make run`（`devenv` / `lava` 显示主窗口对应工作区，`network` / `processes` / `services` / `ports` / `speed` / `net-repair` 等进入对应工具路由，`settings` / `about` 进入对应页面）。
 
-**开发模式**：`make run` 会设置 `DEVENV_DEV=1`（Debug 构建也默认视为开发模式，`DevEnv/Infrastructure/DevMode.cs`）。开发模式不参与单实例互斥，可与已安装的正式版同时运行，二次启动不会唤醒正式版。全局热键由 `DevMode.ShouldRegisterHotkeys()` 判断：没有正式实例在运行时照常注册（截图键与 `RegisterHotKey` 都能用，单独调试不会被禁用）；检测到正式实例持有单实例互斥锁时才跳过注册，避免和正式版同时响应快捷键，此时正式版的快捷键照常可用。快捷键录制与探针的临时钩子不受影响。
+**开发模式**：`make run` 会设置 `DEVENV_DEV=1`（Debug 构建也默认视为开发模式，`DevEnv/Infrastructure/DevMode.cs`）。开发模式不参与单实例互斥，可与已安装的正式版同时运行，二次启动不会唤醒正式版。全局热键由 `DevMode.ShouldRegisterHotkeys()` 判断：没有正式实例在运行时照常注册（`RegisterHotKey` 可用，单独调试不会被禁用）；检测到正式实例持有单实例互斥锁时才跳过注册，避免和正式版同时响应快捷键，此时正式版的快捷键照常可用。快捷键录制与探针的临时钩子不受影响。
 
 **改完代码直接 `make run`，不需要先单独 `make build`**：`make run` 先执行 `scripts/stop-app.ps1` 停掉正在运行的 Debug 实例，再由 `scripts/run-dev.ps1` 启动（或复用已运行的）Vite 开发服务器（`webui/` 下 `npm run dev`，默认端口 47821，通过 `DEVENV_WEBUI_URL` 告诉宿主加载开发服务器），最后以 Debug 增量编译并启动主程序。前端改动由 Vite 热更新，不再每次启动都构建 `webui/dist`；设置 `DEVENV_WEBUI_URL` 时宿主跳过嵌入资源映射，也不要求先构建 `webui`。脚本在宿主退出时停止本次启动的 Vite 进程；若已在其他终端手动运行 `npm run dev`，会直接复用该服务器。`run-dev.ps1` 启动的 Vite 会在 `%TEMP%\devenv-vite\vite-owner-<端口>.txt` 记录归属进程，再次执行 `make run` 时会重启上一个 `run-dev.ps1` 启动的服务器（而不是复用，因为它会在旧宿主退出时被停掉），手动启动的服务器不受影响。`make build` 固定写入 Release 输出并构建整个解决方案（含测试工程），`make test` 跑单元测试；发布前的 Release 全量编译检查与测试仍用这两个目标，日常开发调试用 `make run` 即可。`stop-app.ps1 -Configuration <Debug|Release>` 只停该配置输出目录（`bin\<Configuration>\`）下的 `DevEnv.exe`（含托盘实例），所以 Debug 与 Release 两个实例可同时运行、互不锁目录；不带 `-Configuration` 时停掉全部实例；脚本以 `--updater` 开头的更新器助手进程会跳过。
 

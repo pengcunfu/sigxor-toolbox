@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using DevEnv.Core.Models;
 using Newtonsoft.Json.Linq;
 
@@ -17,14 +17,12 @@ public sealed class ShortcutService
 
     /// <summary>
     /// 只从顶部菜单进入、不在系统工具分类里重复列出的条目：
-    /// 实用工具（Hosts / 启动项）与 SigXor 模块工具。
+    /// 实用工具（Hosts / 启动项）。
     /// </summary>
     private static readonly HashSet<string> MenuOnlyKeys = new(StringComparer.OrdinalIgnoreCase)
     {
         // Hosts 在「实用工具」菜单里；启动项管理在「实用工具 → 系统维护」
         "hosts_editor", "startup",
-        // SigXor 模块的工具同样在顶部菜单里有入口，不在系统工具页重复列出
-        "sigxor_launcher", "screenshot", "sigxor_settings",
     };
 
     private readonly DataStore _store;

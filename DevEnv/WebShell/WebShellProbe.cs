@@ -17,10 +17,10 @@ public static class WebShellProbe
 {
     public const string Argument = "--webui-check";
 
-    /// <summary>带 SigXor 模块的完整自检：验证真实设置、服务状态与第二个 WebView2。</summary>
+    /// <summary>完整自检：额外验证工具页、RPC 往返与设置保存。</summary>
     public const string FullArgument = "--webui-full-check";
 
-    public static async Task<int> RunAsync(string[] args, bool expectSigXor = false)
+    public static async Task<int> RunAsync(string[] args, bool extended = false)
     {
         string reportPath = args.FirstOrDefault() is { Length: > 0 } custom
             ? custom
@@ -260,10 +260,6 @@ public static class WebShellProbe
             Check("快捷键页渲染", bool.Parse(Unwrap(await window.ExecuteScriptAsync(
                 "document.querySelector('[data-testid=settings-hotkeys-tab]') !== null"))));
 
-            Check("切到「服务与模型」页签", await ClickTabAsync(window, "服务与模型"));
-            Check("服务页渲染", bool.Parse(Unwrap(await window.ExecuteScriptAsync(
-                "document.querySelector('[data-testid=settings-service-tab]') !== null"))));
-
             await window.ExecuteScriptAsync("window.__devenvSetRoute && window.__devenvSetRoute('/about');");
             await Task.Delay(400);
             Check("关于页路由渲染", bool.Parse(Unwrap(await window.ExecuteScriptAsync(
@@ -271,67 +267,7 @@ public static class WebShellProbe
             Check("关于页更新入口", bool.Parse(Unwrap(await window.ExecuteScriptAsync(
                 "document.querySelector('[data-testid=check-update]') !== null"))));
 
-            await window.ExecuteScriptAsync(
-                "window.__probeSigxor = null; " +
-                "window.__devenvInvoke('sigxor.settings.get')" +
-                ".then(s => window.__probeSigxor = s)" +
-                ".catch(e => window.__probeSigxor = { error: String(e) });");
-            await Task.Delay(400);
-            string sigxorJson = Unwrap(await window.ExecuteScriptAsync(
-                "JSON.stringify(window.__probeSigxor || null)"));
-            using (JsonDocument sigxor = JsonDocument.Parse(sigxorJson))
-            {
-                bool hasSettings = sigxor.RootElement.ValueKind == JsonValueKind.Object
-                                   && sigxor.RootElement.TryGetProperty("capture", out _)
-                                   && sigxor.RootElement.TryGetProperty("ui", out _);
-                Check("SigXor 设置可读取", hasSettings);
-
-                if (expectSigXor && hasSettings)
-                {
-                    bool hasCaptureModifier = sigxor.RootElement.TryGetProperty("capture", out JsonElement capture)
-                                              && capture.ValueKind == JsonValueKind.Object
-                                              && capture.TryGetProperty("modifier", out JsonElement modifier)
-                                              && modifier.ValueKind == JsonValueKind.String;
-                    Check("SigXor 设置包含真实字段", hasCaptureModifier);
-                }
-            }
-
-            if (expectSigXor)
-            {
-                await window.ExecuteScriptAsync(
-                    "window.__probeService = null; " +
-                    "window.__devenvInvoke('sigxor.service.status')" +
-                    ".then(s => window.__probeService = s)" +
-                    ".catch(e => window.__probeService = { available: false, error: String(e) });");
-                await Task.Delay(600);
-                string serviceJson = Unwrap(await window.ExecuteScriptAsync(
-                    "JSON.stringify(window.__probeService || null)"));
-                using JsonDocument service = JsonDocument.Parse(serviceJson);
-                bool available = service.RootElement.ValueKind == JsonValueKind.Object
-                                 && service.RootElement.TryGetProperty("available", out JsonElement availableElement)
-                                 && availableElement.ValueKind == JsonValueKind.True;
-                Check("SigXor 服务状态可读取", available);
-            }
-
-            if (expectSigXor)
-            {
-                await window.ExecuteScriptAsync(
-                    "window.__probeSigxorSave = null; " +
-                    "window.__devenvInvoke('sigxor.settings.get')" +
-                    ".then(s => window.__devenvInvoke('sigxor.settings.save', s))" +
-                    ".then(r => window.__probeSigxorSave = r)" +
-                    ".catch(e => window.__probeSigxorSave = { ok: false, message: String(e) });");
-                await Task.Delay(500);
-                string saveJson = Unwrap(await window.ExecuteScriptAsync(
-                    "JSON.stringify(window.__probeSigxorSave || null)"));
-                using JsonDocument save = JsonDocument.Parse(saveJson);
-                bool saved = save.RootElement.ValueKind == JsonValueKind.Object
-                             && save.RootElement.TryGetProperty("ok", out JsonElement saveOk)
-                             && saveOk.ValueKind == JsonValueKind.True;
-                Check("SigXor 设置保存往返", saved, saveJson);
-            }
-
-            if (expectSigXor)
+            if (extended)
             {
                 await window.ExecuteScriptAsync(
                     "window.__probeCatalog = null; " +
@@ -427,7 +363,7 @@ public static class WebShellProbe
                 Check("更新状态可读取", updateStatusRead, updateStatusJson);
             }
 
-            if (expectSigXor)
+            if (extended)
             {
                 await window.ExecuteScriptAsync(
                     "window.__probeHotkeySave = null; " +
@@ -465,7 +401,7 @@ public static class WebShellProbe
             }
             Check("快捷键录制可启动", captureStarted);
 
-            if (expectSigXor && captureStarted)
+            if (extended && captureStarted)
             {
                 // 完整自检：用 SendInput 注入 Ctrl+Alt+F10，验证低级钩子确实捕获了组合键。
                 const int vkControl = 0x11;
@@ -500,7 +436,7 @@ public static class WebShellProbe
             await window.ExecuteScriptAsync("window.__devenvInvoke('hotkeys.cancelCapture').catch(() => {});");
             await Task.Delay(200);
 
-            if (expectSigXor)
+            if (extended)
             {
                 (string Route, string TestId)[] toolPages =
                 [
