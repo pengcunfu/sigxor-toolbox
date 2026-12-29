@@ -1,4 +1,4 @@
-﻿# Package optional components (Office / OCR) from a full publish directory.
+﻿# Package optional components (OCR) from a full publish directory.
 # Usage:
 #   .\scripts\package-components.ps1 -FullPublishDir .\artifacts\full -Version 1.3.0 -OutputDir .\artifacts\components
 # The full publish must be produced with -p:DevEnvIncludeOptionalComponents=true and
@@ -63,12 +63,6 @@ $ocrFiles = @(
 ) + $ortFiles
 
 $components = @(
-    @{
-        Id = 'office'
-        Name = 'Office 预览'
-        Files = @('DocumentFormat.OpenXml.dll', 'DocumentFormat.OpenXml.Framework.dll')
-        Models = @()
-    },
     @{
         Id = 'ocr'
         Name = 'OCR 引擎'

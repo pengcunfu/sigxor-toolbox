@@ -17,9 +17,8 @@ using WebView2 = Microsoft.Web.WebView2.Wpf.WebView2;
 namespace DevEnv.Host.WebShell;
 
 /// <summary>
-/// 产品主窗口（Vue 壳）：无原生标题栏 + 一个 WebView2。图标、标题、最小化 / 最大化 /
-/// 关闭与拖动区都由 Vue 顶部菜单栏绘制（预览页有自己的一套）；工具窗、设置、关于与
-/// 文件预览都在 SPA 内路由；截图 / OCR / 取色浮层保持原生。
+/// 产品主窗口（Vue 壳）：系统标题栏 + 一个 WebView2。工具窗、设置与关于都在 SPA 内路由；
+/// 截图 / OCR / 取色浮层保持原生。
 /// </summary>
 public partial class WebShellWindow : Window
 {
@@ -40,16 +39,6 @@ public partial class WebShellWindow : Window
     private bool _prewarmShowInTaskbar = true;
     private string? _pendingRoute;
     private string? _lastFailure;
-    private IReadOnlyList<string> _previewPaths = [];
-    private bool _previewMode;
-    private bool _previewWasVisible;
-    private bool _previewSavedTopmost;
-    private bool _previewSmall;
-    private Rect _previewSavedBounds;
-    private Rect _previewSmallSavedBounds;
-    private WindowState _previewSmallSavedState;
-    private double _previewSmallSavedMinWidth;
-    private double _previewSmallSavedMinHeight;
 
     public WebShellWindow()
     {
@@ -76,141 +65,8 @@ public partial class WebShellWindow : Window
 
     public string? LastFailure => _lastFailure;
 
-    public bool IsPreviewMode => _previewMode;
-
-    public IReadOnlyList<string> PreviewPaths => _previewPaths;
-
     /// <summary>WebView2 控件本身是否可见（不是 CoreWebView2 surface 是否可截图）。</summary>
     public bool IsBrowserVisible => _browser.Visibility == Visibility.Visible;
-
-    public IntPtr PreviewHandle => new WindowInteropHelper(this).Handle;
-
-    /// <summary>进入预览模式：保存原几何/置顶状态，窗口按鼠标所在屏居中并置顶。</summary>
-    public void ShowPreview(IReadOnlyList<string> paths)
-    {
-        if (paths.Count == 0)
-            return;
-
-        // 启动预热期间（窗口在屏幕外可见等待首次打开）直接进入预览：按未显示处理。
-        if (_prewarmOffscreen)
-            EndPrewarmOffscreen(hide: true);
-
-        if (!_previewMode)
-        {
-            _previewMode = true;
-            _previewSmall = false;
-            _previewWasVisible = IsVisible;
-            _previewSavedTopmost = Topmost;
-            _previewSavedBounds = IsVisible ? new Rect(Left, Top, Width, Height) : Rect.Empty;
-        }
-        else if (_previewSmall)
-        {
-            ExitPreviewSmall();
-        }
-
-        _previewPaths = paths.ToList();
-        Topmost = true;
-        WindowState = WindowState.Normal;
-        Width = LauncherGeometry.Width;
-        Height = LauncherGeometry.Height;
-        if (!IsVisible)
-        {
-            CursorScreen.Center(this);
-            Show();
-        }
-        else
-        {
-            CursorScreen.Center(this);
-            Activate();
-        }
-
-        // 预览页保留自己的工具条；窗口边框交给系统标题栏。
-        SetRoute("/preview");
-        _bridge?.PostPreviewOpen(_previewPaths);
-    }
-
-    /// <summary>预览小窗：保存当前几何，置顶缩到鼠标所在屏右上角；再次调用还原。</summary>
-    public bool TogglePreviewSmall()
-    {
-        if (!_previewMode)
-            return false;
-
-        if (_previewSmall)
-        {
-            ExitPreviewSmall();
-            return false;
-        }
-
-        _previewSmallSavedState = WindowState;
-        _previewSmallSavedBounds = new Rect(Left, Top, Width, Height);
-        _previewSmallSavedMinWidth = MinWidth;
-        _previewSmallSavedMinHeight = MinHeight;
-
-        if (WindowState != WindowState.Normal)
-            WindowState = WindowState.Normal;
-
-        _previewSmall = true;
-        // 小窗尺寸小于主窗口的最小尺寸限制（MinWidth / MinHeight），
-        // 必须先放宽，否则 WPF 会把窗口夹回最小尺寸，小窗和右上角定位都不生效。
-        MinWidth = 0;
-        MinHeight = 0;
-        var area = CursorScreen.GetWorkAreaDip();
-        double width = Math.Min(560, Math.Max(360, area.Width - 32));
-        double height = Math.Min(420, Math.Max(260, area.Height - 32));
-        Width = width;
-        Height = height;
-        Left = area.Left + area.Width - width - 16;
-        Top = area.Top + 16;
-        Topmost = true;
-        return true;
-    }
-
-    private void ExitPreviewSmall()
-    {
-        if (!_previewSmall)
-            return;
-
-        _previewSmall = false;
-        if (WindowState != WindowState.Normal)
-            WindowState = WindowState.Normal;
-        if (!_previewSmallSavedBounds.IsEmpty)
-        {
-            Left = _previewSmallSavedBounds.Left;
-            Top = _previewSmallSavedBounds.Top;
-            Width = _previewSmallSavedBounds.Width;
-            Height = _previewSmallSavedBounds.Height;
-        }
-
-        MinWidth = _previewSmallSavedMinWidth;
-        MinHeight = _previewSmallSavedMinHeight;
-        if (_previewSmallSavedState != WindowState.Normal)
-            WindowState = _previewSmallSavedState;
-    }
-
-    /// <summary>退出预览模式：恢复原几何、置顶状态与可见性，并通知 SPA 返回。</summary>
-    public void ExitPreviewMode()
-    {
-        if (!_previewMode)
-            return;
-
-        ExitPreviewSmall();
-        _previewMode = false;
-        if (WindowState != WindowState.Normal)
-            WindowState = WindowState.Normal;
-        Topmost = _previewSavedTopmost;
-        if (!_previewSavedBounds.IsEmpty)
-        {
-            Left = _previewSavedBounds.Left;
-            Top = _previewSavedBounds.Top;
-            Width = _previewSavedBounds.Width;
-            Height = _previewSavedBounds.Height;
-        }
-
-        _previewPaths = [];
-        _bridge?.PostPreviewClosed();
-        if (!_previewWasVisible)
-            Hide();
-    }
 
     /// <summary>初始化 WebView2、映射 SPA 资源并导航。可重复调用。</summary>
     public Task InitializeAsync() => _initializeTask ??= InitializeCoreAsync();
@@ -541,14 +397,6 @@ public partial class WebShellWindow : Window
     {
         if (_allowClose)
             return;
-        // 预览模式下系统标题栏的关闭按钮等价于「关闭预览」：退出预览并恢复主界面。
-        // 只是退出预览，窗口本身必须保留（隐藏到托盘 / 恢复主界面），所以取消这次真正关闭。
-        if (_previewMode)
-        {
-            e.Cancel = true;
-            ExitPreviewMode();
-            return;
-        }
         e.Cancel = true;
         Hide();
     }
@@ -583,8 +431,6 @@ public partial class WebShellWindow : Window
     private void OnBridgeReady()
     {
         BridgeReady?.Invoke(this, EventArgs.Empty);
-        if (_previewMode && _previewPaths.Count > 0)
-            _bridge?.PostPreviewOpen(_previewPaths);
         if (_pendingRoute is { } route)
         {
             ExecuteSetRoute(route);

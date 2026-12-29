@@ -18,10 +18,7 @@ public static class AppPaths
         Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "See.Net");
 
     public static string SettingsPath { get; } = Path.Combine(DataDirectory, "settings.json");
-    public static string BackupDirectory { get; } = Path.Combine(DataDirectory, "Backups");
     public static string LogDirectory { get; } = Path.Combine(DataDirectory, "Logs");
-    /// <summary>临时预览缓存（如 PPT 导出的幻灯片 PNG）。</summary>
-    public static string PreviewCacheDirectory { get; } = Path.Combine(DataDirectory, "PreviewCache");
     public static string ModelsDirectory { get; } = Path.Combine(DataDirectory, "Models");
     public static string OcrModelsDirectory { get; } = Path.Combine(ModelsDirectory, "Ocr");
     public static string ScreenshotsDirectory { get; } = Path.Combine(DataDirectory, "Screenshots");
@@ -42,9 +39,7 @@ public static class AppPaths
         {
             TryMigrateFromLegacy();
             Directory.CreateDirectory(DataDirectory);
-            Directory.CreateDirectory(BackupDirectory);
             Directory.CreateDirectory(LogDirectory);
-            Directory.CreateDirectory(PreviewCacheDirectory);
             Directory.CreateDirectory(ModelsDirectory);
             Directory.CreateDirectory(OcrModelsDirectory);
             Directory.CreateDirectory(ScreenshotsDirectory);

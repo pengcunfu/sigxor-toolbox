@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted } from 'vue'
+import { onBeforeUnmount, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import MenuBar from '@/components/chrome/MenuBar.vue'
 import StatusBar from '@/components/chrome/StatusBar.vue'
@@ -8,7 +8,6 @@ import { useAppStore } from '@/stores/app'
 
 const app = useAppStore()
 const route = useRoute()
-const isPreview = computed(() => route.path === '/preview')
 
 function isPopupOpen() {
   return Array.from(document.querySelectorAll('.el-popper')).some(
@@ -17,7 +16,7 @@ function isPopupOpen() {
 }
 
 function onKeydown(event: KeyboardEvent) {
-  if (event.key !== 'Escape' || event.isComposing || isPreview.value)
+  if (event.key !== 'Escape' || event.isComposing)
     return
 
   // 让 Element Plus 与顶部菜单先关自己的下拉 / 对话框；没有弹层时才收起主窗口。
@@ -32,10 +31,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 </script>
 
 <template>
-  <div v-if="isPreview" class="preview-shell">
-    <router-view />
-  </div>
-  <div v-else class="shell" :data-app-ready="app.ready">
+  <div class="shell" :data-app-ready="app.ready">
     <MenuBar />
     <main class="shell-content">
       <el-alert
@@ -57,8 +53,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 </template>
 
 <style scoped>
-.shell,
-.preview-shell {
+.shell {
   display: flex;
   flex-direction: column;
   height: 100vh;

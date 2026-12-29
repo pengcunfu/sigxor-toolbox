@@ -7,8 +7,6 @@ import DevEnvWorkspace from '@/workspaces/DevEnvWorkspace.vue'
 import LavaWorkspace from '@/workspaces/LavaWorkspace.vue'
 import ToolPlaceholderPage from '@/pages/ToolPlaceholderPage.vue'
 
-const PreviewPage = () => import('@/pages/PreviewPage.vue')
-
 const CodecToolPage = () => import('@/tools/CodecToolPage.vue')
 const ColorToolPage = () => import('@/tools/ColorToolPage.vue')
 const SysInfoToolPage = () => import('@/tools/SysInfoToolPage.vue')
@@ -49,7 +47,6 @@ const router = createRouter({
     { path: '/tools/network', component: NetworkToolPage, props: { mode: 'traffic' }, meta: { title: '网络监控' } },
     { path: '/tools/ports', component: NetworkToolPage, props: { mode: 'ports' }, meta: { title: '端口管理' } },
     { path: '/tools/speed', component: NetworkToolPage, props: { mode: 'speed' }, meta: { title: '网络测速' } },
-    { path: '/preview', component: PreviewPage, meta: { title: '文件预览' } },
     { path: '/tools/net-repair', component: NetworkRepairToolPage, meta: { title: '断网修复' } },
     { path: '/tools/arp-guard', component: ArpGuardToolPage, meta: { title: 'ARP 防护' } },
     { path: '/tools/wifi-password', component: WifiPasswordToolPage, meta: { title: 'WiFi 密码查看器' } },

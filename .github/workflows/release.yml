@@ -154,7 +154,7 @@ jobs:
           choco install nsis -y --no-progress
           if ($LASTEXITCODE -ne 0) { throw "choco install nsis failed" }
 
-      # 完整发布资产：NSIS 安装包 + 便携 zip + 2 个组件 zip + latest.json/components.json。
+      # 完整发布资产：NSIS 安装包 + 便携 zip + 1 个组件 zip + latest.json/components.json。
       # package-release.ps1 内部会再跑一次完整发布到临时目录，用于提取组件运行时资产。
       - name: Package release
         shell: pwsh
@@ -179,7 +179,6 @@ jobs:
             "$releaseDir/DevEnv-$version-${{ env.RUNTIME }}-setup.exe.sha256",
             "$releaseDir/latest.json",
             "$releaseDir/components.json",
-            "$releaseDir/DevEnv-component-office-$version.zip",
             "$releaseDir/DevEnv-component-ocr-$version.zip"
           )
           foreach ($path in $expected) {

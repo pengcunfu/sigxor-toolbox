@@ -284,15 +284,16 @@ public static class WebShellProbe
             {
                 bool hasSettings = sigxor.RootElement.ValueKind == JsonValueKind.Object
                                    && sigxor.RootElement.TryGetProperty("capture", out _)
-                                   && sigxor.RootElement.TryGetProperty("preview", out _);
+                                   && sigxor.RootElement.TryGetProperty("ui", out _);
                 Check("SigXor 设置可读取", hasSettings);
 
                 if (expectSigXor && hasSettings)
                 {
-                    bool hasTextSize = sigxor.RootElement.TryGetProperty("textFontSize", out JsonElement textSize)
-                                       && textSize.ValueKind == JsonValueKind.Number
-                                       && textSize.GetDouble() > 0;
-                    Check("SigXor 设置包含真实字段", hasTextSize);
+                    bool hasCaptureModifier = sigxor.RootElement.TryGetProperty("capture", out JsonElement capture)
+                                              && capture.ValueKind == JsonValueKind.Object
+                                              && capture.TryGetProperty("modifier", out JsonElement modifier)
+                                              && modifier.ValueKind == JsonValueKind.String;
+                    Check("SigXor 设置包含真实字段", hasCaptureModifier);
                 }
             }
 
@@ -691,121 +692,12 @@ public static class WebShellProbe
                     && arpStatus.ValueKind == JsonValueKind.Object
                     && arpStatus.TryGetProperty("devices", out _));
 
-                string previewFile = Path.Combine(
-                    Path.GetTempPath(),
-                    "devenv-webui-preview-" + Guid.NewGuid().ToString("N") + ".txt");
-                File.WriteAllText(previewFile, "preview-probe-content");
+                string typeDir = Path.Combine(Path.GetTempPath(), "devenv-webui-filelist-" + Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(typeDir);
                 try
                 {
-                    if (Application.Current is App app)
-                        app.SigXorModule?.ShowPreviewForPaths([previewFile]);
-                    else
-                        WebShellHost.ShowPreview([previewFile]);
-                    bool previewPage = false;
-                    bool previewText = false;
-                    for (var attempt = 0; attempt < 12; attempt++)
-                    {
-                        await Task.Delay(300);
-                        previewPage = bool.Parse(Unwrap(await window.ExecuteScriptAsync(
-                            "document.querySelector('[data-testid=preview-page]') !== null")));
-                        previewText = bool.Parse(Unwrap(await window.ExecuteScriptAsync(
-                            "(document.querySelector('[data-testid=preview-page] pre')?.textContent || '').indexOf('preview-probe-content') >= 0")));
-                        if (previewPage && previewText)
-                            break;
-                    }
-                    Check("文件预览进入单页", previewPage);
-                    Check("文本预览内容", previewText);
-                    Check("预览保留系统标题栏", window.WindowStyle == WindowStyle.SingleBorderWindow);
-                    bool previewBackButton = bool.Parse(Unwrap(await window.ExecuteScriptAsync(
-                        "document.querySelector('[data-testid=preview-back]') !== null")));
-                    Check("预览返回上一页按钮", previewBackButton);
-
-                    const string savedText = "preview-probe-content-saved";
-                    string saveScript = """
-                        window.__probeSaveResult = null;
-                        window.__devenvInvoke('preview.saveText', { path: __PATH__, text: __TEXT__ })
-                          .then(r => window.__probeSaveResult = r)
-                          .catch(e => window.__probeSaveResult = { ok: false, error: String(e) });
-                        """
-                        .Replace("__PATH__", JsonSerializer.Serialize(previewFile))
-                        .Replace("__TEXT__", JsonSerializer.Serialize(savedText));
-                    await window.ExecuteScriptAsync(saveScript);
-                    for (var attempt = 0; attempt < 20; attempt++)
-                    {
-                        await Task.Delay(150);
-                        string pending = Unwrap(await window.ExecuteScriptAsync(
-                            "JSON.stringify(window.__probeSaveResult)"));
-                        if (pending != "null")
-                            break;
-                    }
-                    Check("文本保存", File.ReadAllText(previewFile) == savedText);
-
-                    string typeDir = Path.Combine(
-                        Path.GetTempPath(),
-                        "devenv-webui-preview-types-" + Guid.NewGuid().ToString("N"));
-                    Directory.CreateDirectory(typeDir);
-                    string typeText = Path.Combine(typeDir, "a.txt");
-                    string typePng = Path.Combine(typeDir, "a.png");
-                    string typeCsv = Path.Combine(typeDir, "a.csv");
-                    string typeBin = Path.Combine(typeDir, "a.bin");
-                    string typeZip = Path.Combine(typeDir, "a.zip");
-                    string typePdf = Path.Combine(typeDir, "a.pdf");
-                    string typeSvg = Path.Combine(typeDir, "a.svg");
-                    string typeAudio = Path.Combine(typeDir, "a.mp3");
-                    string typeFont = Path.Combine(typeDir, "a.ttf");
-                    string typeDoc = Path.Combine(typeDir, "a.docx");
-                    string typeFolder = Path.Combine(typeDir, "folder");
-                    File.WriteAllText(typeText, "preview types text");
-                    File.WriteAllBytes(typePng, Convert.FromBase64String(
+                    File.WriteAllBytes(Path.Combine(typeDir, "a.png"), Convert.FromBase64String(
                         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9sAAAAASUVORK5CYII="));
-                    File.WriteAllText(typeCsv, "name,value\na,1");
-                    File.WriteAllBytes(typeBin, [0, 1, 2, 3, 255]);
-                    using (var zip = ZipFile.Open(typeZip, ZipArchiveMode.Create))
-                    {
-                        using var entry = zip.CreateEntry("note.txt").Open();
-                        using var writer = new StreamWriter(entry);
-                        writer.Write("zip-content");
-                    }
-                    File.WriteAllText(typePdf, "%PDF-1.4\n%%EOF");
-                    File.WriteAllText(typeSvg, "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"10\" height=\"10\"><rect width=\"10\" height=\"10\" fill=\"red\"/></svg>");
-                    File.WriteAllBytes(typeAudio, [0x49, 0x44, 0x33]);
-                    File.WriteAllBytes(typeFont, [0]);
-                    using (var docx = ZipFile.Open(typeDoc, ZipArchiveMode.Create))
-                    {
-                        static void AddDocxPart(ZipArchive archive, string name, string content)
-                        {
-                            using var entry = archive.CreateEntry(name).Open();
-                            using var writer = new StreamWriter(entry, new UTF8Encoding(false));
-                            writer.Write(content);
-                        }
-
-                        AddDocxPart(docx, "[Content_Types].xml",
-                            """
-                            <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-                            <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
-                              <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
-                              <Default Extension="xml" ContentType="application/xml"/>
-                              <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
-                            </Types>
-                            """);
-                        AddDocxPart(docx, "_rels/.rels",
-                            """
-                            <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-                            <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-                              <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
-                            </Relationships>
-                            """);
-                        AddDocxPart(docx, "word/document.xml",
-                            """
-                            <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-                            <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
-                              <w:body><w:p><w:r><w:t>DEVEMV-OFFICE-PROBE</w:t></w:r></w:p><w:sectPr/></w:body>
-                            </w:document>
-                            """);
-                    }
-                    Directory.CreateDirectory(typeFolder);
-                    File.WriteAllText(Path.Combine(typeFolder, "child.txt"), "child");
-
                     string fileListScript = """
                         window.__probeFileList = null;
                         window.__devenvInvoke('files.list', { path: __DIR__, kind: 'image' })
@@ -835,134 +727,13 @@ public static class WebShellProbe
                                 && item.GetProperty("kind").GetString() == "Image");
                         Check("WxImage 文件夹列表", listOk, fileListJson);
                     }
-
-                    var previewPaths = new Dictionary<string, string>
-                    {
-                        ["text"] = typeText,
-                        ["image"] = typePng,
-                        ["csv"] = typeCsv,
-                        ["binary"] = typeBin,
-                        ["archive"] = typeZip,
-                        ["pdf"] = typePdf,
-                        ["svg"] = typeSvg,
-                        ["audio"] = typeAudio,
-                        ["font"] = typeFont,
-                        ["document"] = typeDoc,
-                        ["folder"] = typeFolder,
-                    };
-
-                    string typesScript = """
-                        window.__probePreviewTypes = null;
-                        (async () => {
-                          const paths = __PATHS__;
-                          const results = {};
-                          for (const [key, path] of Object.entries(paths)) {
-                            results[key] = await window.__devenvInvoke('preview.load', { path });
-                          }
-                          window.__probePreviewTypes = results;
-                        })().catch(e => window.__probePreviewTypes = { error: String(e) });
-                        """.Replace("__PATHS__", JsonSerializer.Serialize(previewPaths));
-
-                    await window.ExecuteScriptAsync(typesScript);
-                    await Task.Delay(3000);
-                    string typesJson = Unwrap(await window.ExecuteScriptAsync(
-                        "JSON.stringify(window.__probePreviewTypes || null)"));
-                    using (JsonDocument types = JsonDocument.Parse(typesJson))
-                    {
-                        JsonElement typeRoot = types.RootElement;
-                        string TypeKind(string key) =>
-                            typeRoot.ValueKind == JsonValueKind.Object
-                            && typeRoot.TryGetProperty(key, out JsonElement item)
-                            && item.ValueKind == JsonValueKind.Object
-                            && item.TryGetProperty("kind", out JsonElement kindElement)
-                                ? kindElement.GetString() ?? ""
-                                : "";
-                        bool HasUrl(string key) =>
-                            typeRoot.ValueKind == JsonValueKind.Object
-                            && typeRoot.TryGetProperty(key, out JsonElement item)
-                            && item.ValueKind == JsonValueKind.Object
-                            && item.TryGetProperty("fileUrl", out JsonElement url)
-                            && url.ValueKind == JsonValueKind.String
-                            && !string.IsNullOrWhiteSpace(url.GetString());
-                        bool HasArray(string key, string property) =>
-                            typeRoot.ValueKind == JsonValueKind.Object
-                            && typeRoot.TryGetProperty(key, out JsonElement item)
-                            && item.ValueKind == JsonValueKind.Object
-                            && item.TryGetProperty(property, out JsonElement array)
-                            && array.ValueKind == JsonValueKind.Array
-                            && array.GetArrayLength() > 0;
-
-                        Check("预览类型 文本", TypeKind("text") == "Text");
-                        Check("预览类型 图片", TypeKind("image") == "Image" && HasUrl("image"));
-                        Check("预览类型 CSV", TypeKind("csv") == "Csv");
-                        Check("预览类型 二进制", TypeKind("binary") == "Binary");
-                        Check("预览类型 压缩包", TypeKind("archive") == "Archive" && HasArray("archive", "entries"));
-                        Check("预览类型 PDF", TypeKind("pdf") == "Pdf" && HasUrl("pdf"));
-                        Check("预览类型 SVG", TypeKind("svg") == "Svg" && HasUrl("svg"));
-                        Check("预览类型 音频", TypeKind("audio") == "Audio" && HasUrl("audio"));
-                        Check("预览类型 字体", TypeKind("font") == "Font" && HasUrl("font"));
-                        Check("预览类型 Office", TypeKind("document") == "Document" && HasUrl("document"));
-                        Check("预览类型 文件夹", TypeKind("folder") == "folder" && HasArray("folder", "entries"));
-                    }
-
-                    WebShellHost.ShowPreview([typeFolder]);
-                    string treeText = "";
-                    for (var attempt = 0; attempt < 12; attempt++)
-                    {
-                        await Task.Delay(300);
-                        treeText = Unwrap(await window.ExecuteScriptAsync(
-                            "(document.querySelector('[data-testid=preview-file-tree]')?.innerText || '')"));
-                        if (treeText.Contains("child.txt", StringComparison.Ordinal))
-                            break;
-                    }
-                    Check(
-                        "文件夹预览显示文件树",
-                        treeText.Contains("child.txt", StringComparison.Ordinal),
-                        treeText.Length > 80 ? treeText[..80] : treeText);
-
-                    await window.ExecuteScriptAsync(
-                        "(() => { const row = Array.from(document.querySelectorAll("
-                        + "'[data-testid=preview-file-tree] .tree-row')).find(r => "
-                        + "(r.textContent || '').includes('child.txt')); row?.click(); })()");
-                    string treeDetail = "";
-                    for (var attempt = 0; attempt < 12; attempt++)
-                    {
-                        await Task.Delay(250);
-                        treeDetail = Unwrap(await window.ExecuteScriptAsync(
-                            "(document.querySelector('[data-testid=preview-detail] pre')?.textContent || '')"));
-                        if (treeDetail.Contains("child", StringComparison.Ordinal))
-                            break;
-                    }
-                    Check(
-                        "文件树点击后在右侧预览",
-                        treeDetail.Contains("child", StringComparison.Ordinal),
-                        treeDetail);
-
-                    WebShellHost.ShowPreview([typeDoc]);
-                    string officeText = "";
-                    for (var attempt = 0; attempt < 40; attempt++)
-                    {
-                        await Task.Delay(300);
-                        officeText = Unwrap(await window.ExecuteScriptAsync(
-                            "(document.querySelector('[data-testid=office-preview]')?.innerText || '')"));
-                        if (officeText.Contains("DEVEMV-OFFICE-PROBE", StringComparison.Ordinal))
-                            break;
-                    }
-                    Check(
-                        "Office 预览渲染",
-                        officeText.Contains("DEVEMV-OFFICE-PROBE", StringComparison.Ordinal),
-                        officeText.Length > 80 ? officeText[..80] : officeText);
-
-                    try { Directory.Delete(typeDir, recursive: true); } catch { /* ignore */ }
                 }
                 finally
                 {
-                    WebShellHost.ClosePreview();
-                    await Task.Delay(600);
-                    Check("预览关闭恢复", !WebShellHost.IsPreviewVisible);
-                    try { File.Delete(previewFile); } catch { /* ignore */ }
+                    try { Directory.Delete(typeDir, recursive: true); } catch { /* ignore */ }
                 }
                 }
+
 
                 try { File.Delete(lockFile); } catch { /* ignore */ }
                 try { File.Delete(shredFile); } catch { /* ignore */ }

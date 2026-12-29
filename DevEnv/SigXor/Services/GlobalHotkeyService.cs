@@ -54,8 +54,8 @@ public sealed class GlobalHotkeyService : IDisposable
     /// <summary>
     /// 重新挂载钩子（必须在有消息泵的 UI 线程调用）。
     /// Windows 在低级钩子回调超过 LowLevelHooksTimeout 时会静默卸载 WH_KEYBOARD_LL，
-    /// 且没有 API 能查询钩子是否还在；UI 线程被 WebView2 初始化、大图片预览等阻塞时
-    /// 就会触发，表现为空格预览 / 截图偶发全部失灵。宿主用定时器周期性调用这里。
+    /// 且没有 API 能查询钩子是否还在；UI 线程被 WebView2 初始化等阻塞时
+    /// 就会触发，表现为截图偶发失灵。宿主用定时器周期性调用这里。
     /// </summary>
     public bool Reinstall()
     {

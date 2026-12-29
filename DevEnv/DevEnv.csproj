@@ -13,10 +13,10 @@
     <!-- 程序集名 / 进程名 / 产物名为 DevEnv（产出 DevEnv.exe），产品显示名仍是「燧岚工具箱」。
          用户数据目录仍是 文档\FNSoftware\DevEnv（见 DevEnv.Core.AppPaths），不要跟着改。 -->
     <AssemblyName>DevEnv</AssemblyName>
-    <Version>2.3.33</Version>
-    <AssemblyVersion>2.3.33.0</AssemblyVersion>
-    <FileVersion>2.3.33.0</FileVersion>
-    <InformationalVersion>2.3.33</InformationalVersion>
+    <Version>2.3.36</Version>
+    <AssemblyVersion>2.3.36.0</AssemblyVersion>
+    <FileVersion>2.3.36.0</FileVersion>
+    <InformationalVersion>2.3.36</InformationalVersion>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <Product>燧岚工具箱</Product>
     <Company>燧岚</Company>
@@ -39,8 +39,7 @@
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <!-- Vue 主界面使用 WebView2 承载单页应用。 -->
     <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3537.50" />
-    <!-- SigXor 模块（文件快速预览 / 截图 OCR 取色） -->
-    <PackageReference Include="AvalonEdit" Version="6.3.1.120" />
+    <!-- SigXor 模块（截图 OCR 取色） -->
     <PackageReference Include="RapidOcrNet" Version="3.0.0" />
   </ItemGroup>
 
@@ -70,19 +69,6 @@
     <Content Include="..\NOTICE" Link="NOTICE" CopyToOutputDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
   </ItemGroup>
 
-  <!-- SigXor 模块资源 -->
-  <ItemGroup>
-    <!-- 语法高亮定义文件（AvalonEdit 的 .xshd），运行时从程序集资源读取 -->
-    <EmbeddedResource Include="SigXor\SyntaxHighlighting\*.xshd" />
-    <!-- Office 网页预览的离线渲染资产（HTML/JS/CSS 及第三方库）。
-         嵌入 exe（而非复制到输出目录），运行时由 WebAssets 解压到 LOCALAPPDATA，
-         因为 WebView2 的虚拟主机映射只接受真实目录。 -->
-    <EmbeddedResource Include="SigXor\webassets\**\*"
-                      LogicalName="webassets/%(RecursiveDir)%(Filename)%(Extension)" />
-    <!-- 关于窗口用的联系二维码 -->
-    <Resource Include="SigXor\Assets\feishu.png" Link="Assets\feishu.png" />
-  </ItemGroup>
-
   <!-- Vue 单页壳：webui/dist 构建产物嵌入 exe，运行时由 WebUiAssets 解压到本地缓存。
        WebView2 的虚拟主机映射只接受真实目录，所以不能直接读程序集资源。 -->
   <ItemGroup>
@@ -99,7 +85,7 @@
   </Target>
 
   <!--
-    可选组件瘦身：Office 结构化预览、OCR 的运行时资产不在基础包里，
+    可选组件瘦身：OCR 的运行时资产不在基础包里，
     由 Release 的组件 zip 按需安装到 %LOCALAPPDATA%\DevEnv\Components。
     源码仍保留 PackageReference 以便编译；这里在生成 deps.json 与单文件 bundle
     之前把它们从发布列表移除。组件打包时用 -p:DevEnvIncludeOptionalComponents=true
@@ -110,9 +96,7 @@
           Condition="'$(DevEnvIncludeOptionalComponents)' != 'true'">
     <ItemGroup>
       <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)"
-          Condition="'%(Filename)%(Extension)' == 'DocumentFormat.OpenXml.dll'
-                  or '%(Filename)%(Extension)' == 'DocumentFormat.OpenXml.Framework.dll'
-                  or '%(Filename)%(Extension)' == 'RapidOcrNet.dll'
+          Condition="'%(Filename)%(Extension)' == 'RapidOcrNet.dll'
                   or '%(Filename)%(Extension)' == 'SkiaSharp.dll'
                   or '%(Filename)%(Extension)' == 'libSkiaSharp.dll'
                   or '%(Filename)%(Extension)' == 'Clipper2Lib.dll'

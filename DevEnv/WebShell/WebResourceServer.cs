@@ -5,7 +5,7 @@ namespace DevEnv.Host.WebShell;
 
 /// <summary>
 /// 给 SPA 提供本地文件读取（图片 / 音频 / 视频 / PDF / 字体）。
-/// 只服务显式授权的路径：预览打开时由宿主登记，SPA 不能任意读盘。
+/// 只服务显式授权的路径：由宿主登记，SPA 不能任意读盘。
 /// 支持 Range，音视频与 PDF 可以按需分段加载。
 /// </summary>
 internal sealed class WebResourceServer : IDisposable

@@ -1,5 +1,4 @@
 using System.Windows;
-using DevEnv.Host.SigXor.Views;
 
 namespace DevEnv.Host.SigXor.Services;
 
@@ -17,7 +16,7 @@ public sealed class WindowVisibilityScope : IDisposable
             if (!window.IsVisible) continue;
             // 截图前隐藏会挡住画面的模块窗口；宿主设置与工具页已在主 WebView 内，
             // 不再有独立设置窗需要处理。
-            if (window is not (ShellPreviewWindow or UpdateWindow))
+            if (window is not UpdateWindow)
                 continue;
 
             try

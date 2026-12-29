@@ -7,7 +7,6 @@ const settings = useSettingsStore()
 const sigxor = useSigXorSettingsStore()
 
 const config = computed(() => settings.config)
-const preview = computed(() => sigxor.settings)
 
 async function onDarkChange(value: string | number | boolean) {
   await settings.setDarkMode(Boolean(value))
@@ -55,30 +54,6 @@ async function onDarkChange(value: string | number | boolean) {
 
         <el-form-item label="界面语言">
           <el-input v-model="config.language" />
-        </el-form-item>
-      </el-form>
-    </el-card>
-
-    <el-card v-if="preview" shadow="never" class="settings-card">
-      <template #header><span>文件预览</span></template>
-      <el-form label-width="170px" label-position="left">
-        <el-form-item label="修改前自动备份">
-          <el-switch v-model="preview.backupEnabled" />
-        </el-form-item>
-        <el-form-item label="启动时检查更新">
-          <el-switch v-model="preview.checkUpdatesOnStartup" />
-        </el-form-item>
-        <el-form-item label="等宽字体">
-          <el-input v-model="preview.textFontFamily" placeholder="Consolas" />
-        </el-form-item>
-        <el-form-item label="文本字号">
-          <el-input-number v-model="preview.textFontSize" :min="8" :max="72" :step="1" />
-        </el-form-item>
-        <el-form-item label="十六进制字号">
-          <el-input-number v-model="preview.hexFontSize" :min="8" :max="32" :step="1" />
-        </el-form-item>
-        <el-form-item label="每行字节数">
-          <el-input-number v-model="preview.bytesPerRow" :min="8" :max="32" :step="8" />
         </el-form-item>
       </el-form>
     </el-card>

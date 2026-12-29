@@ -192,7 +192,7 @@ async function migrateModels() {
       :closable="false"
       show-icon
       title="SigXor 模块未初始化（自检模式）"
-      description="正常启动（--webui）时会加载 OCR 与预览服务。"
+      description="正常启动（--webui）时会加载 OCR 与后台服务。"
     />
 
     <template v-else>

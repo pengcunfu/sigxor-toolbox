@@ -39,14 +39,9 @@ public sealed class SettingsService
     private static void Normalize(AppSettings settings)
     {
         settings.Capture ??= new CaptureSettings();
-        settings.Preview ??= new PreviewSettings();
         settings.Ui ??= new UiSettings();
 
         settings.Capture.Modifier = ShortcutDefinition.NormalizeCaptureModifier(settings.Capture.Modifier);
-        settings.Preview.OpenShortcut = ShortcutDefinition.NormalizePreviewShortcut(
-            settings.Preview.OpenShortcut, ShortcutDefinition.PreviewSpace);
-        settings.Preview.CloseShortcut = ShortcutDefinition.NormalizePreviewShortcut(
-            settings.Preview.CloseShortcut, ShortcutDefinition.PreviewEscape);
     }
 
     public void Save()

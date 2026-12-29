@@ -67,11 +67,6 @@ export interface CaptureSettings {
   allowBareBacktick: boolean
 }
 
-export interface PreviewSettings {
-  openShortcut: string
-  closeShortcut: string
-}
-
 export interface UiSettings {
   showNotifications: boolean
   minimizeToTray?: boolean
@@ -80,17 +75,10 @@ export interface UiSettings {
 
 /** 与 DevEnv.Host.SigXor.AppSettings（settings.json）同结构。 */
 export interface SigXorSettings {
-  textFontFamily: string
-  textFontSize: number
-  hexFontSize: number
-  bytesPerRow: number
-  backupEnabled: boolean
-  wordWrap: boolean
   autoStartEnabled: boolean
   checkUpdatesOnStartup: boolean
   trayHintShown: boolean
   capture: CaptureSettings
-  preview: PreviewSettings
   ui: UiSettings
   sigXorMigrated: boolean
 }
@@ -657,26 +645,6 @@ export interface Api {
   'arp.repairAll': { params: void; result: OperationResult }
   'arp.scanLan': { params: void; result: OperationResult }
   'arp.clearEvents': { params: void; result: OperationResult }
-  'preview.current': { params: void; result: { paths: string[] } }
-  'preview.close': { params: void; result: OperationResult }
-  'preview.openLegacy': { params: { path: string }; result: OperationResult }
-  'preview.load': { params: { path: string }; result: PreviewData }
-  'preview.markdown': {
-    params: { path: string }
-    result: { ok: boolean; html?: string; encoding?: string | null; truncated?: boolean; notice?: string | null; error?: string }
-  }
-  'preview.saveText': {
-    params: { path: string; text: string }
-    result: { ok: boolean; message?: string; size?: number; error?: string }
-  }
-  'preview.saveHex': {
-    params: { path: string; hex: string }
-    result: { ok: boolean; message?: string; size?: number; error?: string }
-  }
-  'preview.toggleSmall': {
-    params: void
-    result: { ok: boolean; small: boolean }
-  }
   'wifi.scan': { params: void; result: WifiScanResult }
   'files.list': { params: { path: string; kind?: string }; result: FileListResult }
   'files.url': { params: { path: string }; result: { ok: boolean; url?: string | null; error?: string } }
@@ -733,8 +701,6 @@ export interface EventMap {
   'netrepair.diagnose.done': DiagnosticReport
   'netrepair.fix.done': RepairOutcome
   'arp.scan.done': { ok: boolean; message: string }
-  'preview.open': { paths: string[] }
-  'preview.closed': Record<string, never>
 }
 
 export interface ProcessRow {
@@ -1183,17 +1149,6 @@ export interface ArpGuardSnapshot {
   events: ArpEvent[]
 }
 
-export interface PreviewEntry {
-  name: string
-  fullPath: string
-  isDirectory: boolean
-  size: number
-  sizeText: string
-  kind: string
-  kindText: string
-  modified: string
-}
-
 export interface WifiProfileInfo {
   index: number
   name: string
@@ -1239,21 +1194,4 @@ export interface NoteTextDocument {
   name: string
   directory: string
 }
-export interface PreviewData {
-  ok: boolean
-  error?: string
-  path: string
-  name: string
-  directory: string
-  size: number
-  sizeText: string
-  kind: string
-  fileUrl: string | null
-  text: string | null
-  encoding: string | null
-  hexText: string | null
-  hex: string | null
-  truncated: boolean
-  notice: string | null
-  entries: PreviewEntry[] | null
-}
+

@@ -8,19 +8,12 @@ public sealed record ComponentDefinition(
     IReadOnlyList<string> KeyFiles);
 
 /// <summary>
-/// 可选组件目录。基础包只保留 Magick.NET；Office / OCR 的托管与原生依赖
+/// 可选组件目录。基础包只保留 Magick.NET；OCR 的托管与原生依赖
 /// 通过 GitHub Release 的组件 zip 按需安装到「文档\FNSoftware\DevEnv\AppData\Components」。
 /// </summary>
 public static class ComponentCatalog
 {
-    public const string Office = "office";
     public const string Ocr = "ocr";
-
-    public static readonly ComponentDefinition OfficePreview = new(
-        Office,
-        "Office 预览",
-        2_100_000,
-        ["DocumentFormat.OpenXml.dll"]);
 
     public static readonly ComponentDefinition OcrEngine = new(
         Ocr,
@@ -29,7 +22,7 @@ public static class ComponentCatalog
         ["RapidOcrNet.dll", "libSkiaSharp.dll", "onnxruntime.dll"]);
 
     public static readonly IReadOnlyList<ComponentDefinition> All =
-        [OfficePreview, OcrEngine];
+        [OcrEngine];
 
     public static ComponentDefinition? Find(string? id)
     {

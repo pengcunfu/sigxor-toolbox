@@ -395,31 +395,6 @@ export function handleMockRequest(request: { id: number; method: string; params?
     case 'devenv.openWorkingDir':
       return { ok: true, message: '开发环境操作成功（浏览器模拟）' }
 
-    case 'preview.current':
-      return { paths: ['C:\demo\readme.txt'] }
-
-    case 'preview.load':
-      return {
-        ok: true,
-        path: String(params.path ?? 'C:\demo\readme.txt'),
-        name: 'readme.txt',
-        directory: 'C:\demo',
-        size: 12,
-        sizeText: '12 B',
-        kind: 'Text',
-        fileUrl: null,
-        text: '浏览器模拟预览内容',
-        encoding: 'utf-8',
-        hexText: null,
-        truncated: false,
-        notice: null,
-        entries: null,
-      }
-
-    case 'preview.close':
-    case 'preview.openLegacy':
-      return { ok: true, message: '预览操作成功（浏览器模拟）' }
-
     case 'netrepair.diagnose':
       emitMockEvent('netrepair.diagnose.done', {
         timestamp: new Date().toISOString(),
@@ -652,17 +627,10 @@ function stopMockMonitorStream() {
 
 function mockSigXorSettings() {
   return {
-    textFontFamily: 'Consolas',
-    textFontSize: 13,
-    hexFontSize: 14,
-    bytesPerRow: 16,
-    backupEnabled: true,
-    wordWrap: true,
     autoStartEnabled: true,
     checkUpdatesOnStartup: true,
     trayHintShown: false,
     capture: { enabled: true, modifier: 'alt', allowBareBacktick: false },
-    preview: { openShortcut: 'Space', closeShortcut: 'Esc' },
     ui: { showNotifications: true, minimizeToTray: true, silentStart: true },
     sigXorMigrated: true,
   }
@@ -677,10 +645,9 @@ function mockSigXorStatus() {
     ocrStatus: 'OCR 模型已就绪',
     ocrEngineInstalled: true,
     components: [
-      { id: 'office', name: 'Office 预览', installed: true, version: '1.4.2', approximateBytes: 2100000 },
       { id: 'ocr', name: 'OCR 引擎', installed: true, version: '1.4.2', approximateBytes: 11700000 },
     ],
-    shortcutHint: '截屏：Alt + `；文件预览：空格；关闭预览：Esc。',
+    shortcutHint: '截屏：Alt + `。',
   }
 }
 

@@ -121,7 +121,7 @@ public sealed class ComponentInstaller
             }
             catch (Exception ex)
             {
-                error = $"组件文件正在使用中，请先关闭相关预览/识别窗口后重试：{ex.Message}";
+                error = $"组件文件正在使用中，请先关闭相关识别窗口后重试：{ex.Message}";
                 return false;
             }
 

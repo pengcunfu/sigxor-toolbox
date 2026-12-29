@@ -4,6 +4,16 @@
 
 格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [2.3.34] - 2026-12-28
+
+### Changed
+- 文件快速预览独立为单独项目 SigXorQuickLook（`..\SigXorQuickLook`，显示名「燧岚快速预览」）：DevEnv 移除托盘「文件快速预览…」入口、`#/preview` 路由与 `PreviewPage.vue`、`preview.*` bridge 接口与事件、命令行文件预览与单实例文件转发、`HostCallbacks.OnOpenFilePreview` 与系统工具 `file_preview`，系统工具 `sigxor_settings` 改名为「截屏设置」
+- 设置页同步清理：`GeneralTab` 移除文件预览卡片，`HotkeysTab` 移除文件快速预览按键，`contracts` / `mock` 移除预览类型、接口与 Office 组件，前端移除 `@vue-office/*` 依赖
+
+### Removed
+- 移除 DevEnv 内置快速预览：删除 `DevEnv.Core/SigXor` 下的 HexDocument、CSV、Markdown、Office / RTF / ODF 解析、预览历史、输入焦点判断与 `VersionText`，`DevEnv/SigXor` 下的全部预览视图 / 视图模型 / 转换器 / HexEditor / WebView2 宿主 / webassets / 语法高亮 / 备份与预览服务 / `ShellPreviewService` 与预览探针；`DevEnv.csproj` 与 `DevEnv.Core.csproj` 移除 AvalonEdit、DocumentFormat.OpenXml 与 Markdig 依赖，可选组件只保留 `ocr`，打包脚本与发布工作流不再产出 office 组件 zip
+- 清理 `WebShellWindow` / `WebShellHost` / `WebShellBridge` 的预览模式与 `preview.*` 实现，`WebShellProbe` 去掉预览断言；`AppSettings` 移除预览字段，`AppPaths` 移除预览缓存目录；`SigXorHost` 只保留截图 OCR 取色，自检探针精简为窗口加载与主题切换两组；文档同步更新；旧数据目录 `文档\FNSoftware\SigXor` 保持原样供独立项目首次启动导入设置
+
 ## [2.3.32] - 2026-12-28
 
 ### Changed

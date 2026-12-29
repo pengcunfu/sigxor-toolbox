@@ -24,7 +24,7 @@ public sealed class ShortcutService
         // Hosts / 图像 在「实用工具」菜单里；启动项管理在「实用工具 → 系统维护」
         "hosts_editor", "image_converter", "startup",
         // SigXor 模块的工具同样在顶部菜单里有入口，不在系统工具页重复列出
-        "file_preview", "sigxor_launcher", "screenshot", "sigxor_settings",
+        "sigxor_launcher", "screenshot", "sigxor_settings",
     };
 
     private readonly DataStore _store;

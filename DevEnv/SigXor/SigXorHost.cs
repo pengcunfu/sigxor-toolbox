@@ -1,16 +1,12 @@
-using System.Collections.ObjectModel;
-using System.IO;
+using DevEnv.Core;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Threading;
-using DevEnv.Core;
-using DevEnv.Core.SigXor;
 using DevEnv.Core.SigXor.Toolkit;
 using DevEnv.Host.Infrastructure;
 using DevEnv.Host.SigXor.Services;
-using DevEnv.Host.SigXor.Toolkit.Capture;
 using DevEnv.Host.SigXor.ViewModels;
-using DevEnv.Host.SigXor.Views;
+using DevEnv.Host.SigXor.Toolkit.Capture;
 
 namespace DevEnv.Host.SigXor;
 
@@ -28,14 +24,12 @@ namespace DevEnv.Host.SigXor;
 public sealed class SigXorHost : IDisposable
 {
     private readonly SettingsService _settings = new();
-    private readonly BackupService _backup;
     private readonly Dispatcher _dispatcher;
 
     private GlobalHotkeyRouter? _hotkeyRouter;
     private GlobalHotkeyService? _hotkeys;
     private DispatcherTimer? _hotkeyWatchdog;
     private WpfScreenService? _screens;
-    private ShellPreviewService? _shellPreview;
     private ScreenshotService? _screenshotService;
 
     private UpdateWindow? _updateWindow;
@@ -44,7 +38,6 @@ public sealed class SigXorHost : IDisposable
     public SigXorHost(Dispatcher dispatcher)
     {
         _dispatcher = dispatcher;
-        _backup = new BackupService(_settings);
     }
 
     /// <summary>模块已初始化完成（热键钩子、后台服务就位）。</summary>
@@ -56,9 +49,7 @@ public sealed class SigXorHost : IDisposable
         get
         {
             var settings = _settings.Current;
-            return $"截屏：{ShortcutDefinition.FormatCaptureModifier(settings.Capture.Modifier, settings.Capture.AllowBareBacktick)}；"
-                 + $"文件预览：{ShortcutDefinition.FormatPreviewShortcut(settings.Preview.OpenShortcut)}；"
-                 + $"关闭预览：{ShortcutDefinition.FormatPreviewShortcut(settings.Preview.CloseShortcut)}。";
+            return $"截屏：{ShortcutDefinition.FormatCaptureModifier(settings.Capture.Modifier, settings.Capture.AllowBareBacktick)}。";
         }
     }
 
@@ -67,8 +58,7 @@ public sealed class SigXorHost : IDisposable
         JsonSerializer.Deserialize<AppSettings>(JsonSerializer.Serialize(_settings.Current)) ?? new AppSettings();
 
     /// <summary>
-    /// WebUI bridge 保存设置。只覆盖设置页管理的字段，未知字段保持原值；
-    /// 数值范围校验失败时抛 <see cref="ArgumentOutOfRangeException"/>，由 bridge 转成错误响应。
+    /// WebUI bridge 保存设置。只覆盖设置页管理的字段，未知字段保持原值。
     /// </summary>
     public void ApplySettings(AppSettings incoming)
     {
@@ -76,45 +66,18 @@ public sealed class SigXorHost : IDisposable
             throw new ArgumentNullException(nameof(incoming));
 
         incoming.Capture ??= new CaptureSettings();
-        incoming.Preview ??= new PreviewSettings();
         incoming.Ui ??= new UiSettings();
-
-        RequireRange(incoming.TextFontSize, 8, 72, "文本字号");
-        RequireRange(incoming.HexFontSize, 8, 32, "十六进制字号");
-        if (incoming.BytesPerRow < 8 || incoming.BytesPerRow > 32)
-            throw new ArgumentOutOfRangeException(nameof(incoming.BytesPerRow), "每行字节数需在 8–32 之间。");
 
         var settings = _settings.Current;
 
-        settings.BackupEnabled = incoming.BackupEnabled;
         settings.CheckUpdatesOnStartup = incoming.CheckUpdatesOnStartup;
-        settings.TextFontFamily = string.IsNullOrWhiteSpace(incoming.TextFontFamily)
-            ? "Consolas"
-            : incoming.TextFontFamily.Trim();
-        settings.TextFontSize = incoming.TextFontSize;
-        settings.HexFontSize = incoming.HexFontSize;
-        settings.BytesPerRow = incoming.BytesPerRow;
-
         settings.Capture.Enabled = incoming.Capture.Enabled;
         settings.Capture.Modifier = ShortcutDefinition.NormalizeCaptureModifier(incoming.Capture.Modifier);
         settings.Capture.AllowBareBacktick = incoming.Capture.AllowBareBacktick;
-
-        settings.Preview.OpenShortcut = ShortcutDefinition.NormalizePreviewShortcut(
-            incoming.Preview.OpenShortcut, ShortcutDefinition.PreviewSpace);
-        settings.Preview.CloseShortcut = ShortcutDefinition.NormalizePreviewShortcut(
-            incoming.Preview.CloseShortcut, ShortcutDefinition.PreviewEscape);
-
         settings.Ui.ShowNotifications = incoming.Ui.ShowNotifications;
 
         _settings.Save();
-        Services.PreviewTextZoom.Reset();
         ReinstallHotkeyHook();
-    }
-
-    private static void RequireRange(double value, double min, double max, string name)
-    {
-        if (double.IsNaN(value) || double.IsInfinity(value) || value < min || value > max)
-            throw new ArgumentOutOfRangeException(name, $"{name}需在 {min}–{max} 之间。");
     }
 
     /// <summary>保存快捷键后重新挂一次低级钩子，确保新的单键绑定立即生效。</summary>
@@ -128,7 +91,7 @@ public sealed class SigXorHost : IDisposable
     public event Action<string, string>? NotificationRequested;
 
     /// <summary>
-    /// 初始化模块：迁移旧配置、注册语法高亮、装配热键路由与两个后台服务。
+    /// 初始化模块：迁移旧配置、装配热键路由与截图服务。
     /// </summary>
     /// <param name="silent">静默启动（开机自启时不弹气泡、不检查更新）。</param>
     public void Initialize(bool silent = false)
@@ -139,12 +102,7 @@ public sealed class SigXorHost : IDisposable
         if (SigXorSettingsMigrator.TryMigrate(_settings.Current))
             _settings.Save();
 
-        // 注册自定义语法高亮定义（JSON、TOML、YAML、Log）
-        SyntaxHighlightingService.Initialize();
-
-        // 全局键盘钩子：资源管理器里按空格预览。
-        // 钩子必须先于各服务创建，两个服务都注册到同一个路由上：
-        //   截图 300 > 预览 100（优先级高的先拿到按键）
+        // 全局键盘钩子：截图快捷键（优先级 300）。
         _hotkeyRouter = new GlobalHotkeyRouter();
         _hotkeys = new GlobalHotkeyService
         {
@@ -153,21 +111,16 @@ public sealed class SigXorHost : IDisposable
         };
         _screens = new WpfScreenService();
 
-        _shellPreview = new ShellPreviewService(_settings, _backup, _dispatcher, _hotkeyRouter);
-
         _screenshotService = new ScreenshotService(_settings, _hotkeyRouter, _screens, _dispatcher);
         _screenshotService.NotificationRequested += (title, message) => NotificationRequested?.Invoke(title, message);
 
-        // 开发模式在没有正式实例运行时仍注册低级键盘钩子（截图 / 空格预览），
+        // 开发模式在没有正式实例运行时仍注册低级键盘钩子（截图），
         // 只有与正式版并存时才跳过，避免两个实例同时响应。
         if (DevMode.ShouldRegisterHotkeys())
         {
             _hotkeys.Install();
             StartHotkeyWatchdog();
         }
-
-        // 后台预热 WebView2 环境与各预览宿主，缩短 md / pdf / office 首次预览等待
-        WebViewHostPool.StartWarmup(_dispatcher);
 
         if (!silent)
             CheckForUpdatesOnStartup();
@@ -177,9 +130,8 @@ public sealed class SigXorHost : IDisposable
 
     /// <summary>
     /// 低级键盘钩子看门狗。Windows 在钩子回调超过 LowLevelHooksTimeout 后会静默卸载
-    /// WH_KEYBOARD_LL，且没有 API 能查询状态；UI 线程被 WebView2 初始化、大图片 /
-    /// Office 预览阻塞时就会触发，表现为空格预览、截图偶发全部失灵。定时重挂一次
-    /// 代价可以忽略，大约 15 秒内自动恢复。
+    /// WH_KEYBOARD_LL，且没有 API 能查询状态；定时重挂一次代价可以忽略，
+    /// 大约 15 秒内自动恢复。
     /// </summary>
     private void StartHotkeyWatchdog()
     {
@@ -189,13 +141,6 @@ public sealed class SigXorHost : IDisposable
         };
         _hotkeyWatchdog.Tick += (_, _) => _hotkeys?.Reinstall();
         _hotkeyWatchdog.Start();
-    }
-
-    /// <summary>打开预览浮窗预览给定文件（多文件时可用 ↑/↓ 切换）。</summary>
-    public void ShowPreviewForPaths(IEnumerable<string> paths, bool forceLegacy = false)
-    {
-        if (!IsInitialized) Initialize();
-        _shellPreview?.ShowPreviewForPaths(paths, forceLegacy);
     }
 
     /// <summary>开始区域截图（拖动选区 → 工具条 → OCR / 取色 / 保存）。</summary>
@@ -282,8 +227,6 @@ public sealed class SigXorHost : IDisposable
         try { _updateWindow?.Close(); } catch { }
         try { _hotkeyWatchdog?.Stop(); _hotkeyWatchdog = null; } catch { }
         try { _screenshotService?.Dispose(); } catch { }
-        try { _shellPreview?.Dispose(); } catch { }
-        try { WebViewHostPool.DisposeAll(); } catch { }
         try { _hotkeys?.Dispose(); } catch { }
     }
 }

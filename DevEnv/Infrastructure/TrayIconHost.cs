@@ -15,8 +15,6 @@ internal sealed class TrayIconHost : IDisposable
     public event Action? MainWindowRequested;
     public event Action? ExitRequested;
 
-    /// <summary>SigXor 模块：打开文件快速预览。</summary>
-    public event Action? FilePreviewRequested;
     /// <summary>SigXor 模块：开始区域截图。</summary>
     public event Action? ScreenshotRequested;
 
@@ -31,7 +29,6 @@ internal sealed class TrayIconHost : IDisposable
 
         _menu.Items.Add("显示主窗口", null, (_, _) => Raise(MainWindowRequested));
         _menu.Items.Add(new Forms.ToolStripSeparator());
-        _menu.Items.Add("文件快速预览…", null, (_, _) => Raise(FilePreviewRequested));
         _menu.Items.Add("区域截图", null, (_, _) => Raise(ScreenshotRequested));
         _menu.Items.Add(new Forms.ToolStripSeparator());
         _menu.Items.Add("退出", null, (_, _) => Raise(ExitRequested));

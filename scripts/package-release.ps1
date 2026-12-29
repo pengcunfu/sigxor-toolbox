@@ -14,7 +14,7 @@
 #   <OutputDir>\DevEnv-<ver>-win-x64.zip.sha256
 #   <OutputDir>\DevEnv-<ver>-win-x64-setup.exe
 #   <OutputDir>\DevEnv-<ver>-win-x64-setup.exe.sha256
-#   <OutputDir>\DevEnv-component-<office|ocr>-<ver>.zip
+#   <OutputDir>\DevEnv-component-<ocr>-<ver>.zip
 #   <OutputDir>\components.json
 #   <OutputDir>\latest.json
 

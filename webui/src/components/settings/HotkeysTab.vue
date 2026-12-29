@@ -17,21 +17,6 @@ const captureOptions = [
   { value: 'win', label: 'Win + `' },
 ]
 
-const previewKeys = [
-  'Space', 'Enter', 'Tab', 'Esc', '`', 'F1', 'F2', 'F3', 'F4', 'F5', 'F6',
-  'F7', 'F8', 'F9', 'F10', 'F11', 'F12', 'Insert', 'Delete', 'Home', 'End',
-  'PageUp', 'PageDown', 'Left', 'Up', 'Right', 'Down',
-]
-
-function previewLabel(key: string) {
-  switch (key) {
-    case 'Space': return '空格'
-    case 'Enter': return '回车'
-    case '`': return '反引号'
-    default: return key
-  }
-}
-
 const captureHint = computed(() => {
   if (!sx.value) return ''
   if (sx.value.capture.allowBareBacktick) return '当前截屏快捷键：`（无修饰）'
@@ -76,7 +61,7 @@ const captureHint = computed(() => {
         <el-form-item label="无修饰反引号">
           <div class="field-row">
             <el-switch v-model="sx.capture.allowBareBacktick" :disabled="!sx.capture.enabled" />
-            <span class="field-hint">兼容笔记本 Fn + `，与视频预览键冲突时请关闭</span>
+            <span class="field-hint">兼容笔记本 Fn + `，与其它程序的单键快捷键冲突时请关闭</span>
           </div>
         </el-form-item>
 
@@ -86,37 +71,6 @@ const captureHint = computed(() => {
       </el-form>
     </el-card>
 
-    <el-card v-if="sx" shadow="never" class="settings-card">
-      <template #header><span>文件快速预览</span></template>
-      <el-alert
-        type="info"
-        :closable="false"
-        show-icon
-        title="仅在资源管理器前台且焦点不在输入框时生效；打开与关闭都只支持单键。"
-      />
-      <el-form label-width="170px" label-position="left" class="preview-form">
-        <el-form-item label="打开预览">
-          <el-select v-model="sx.preview.openShortcut" style="width: 200px">
-            <el-option
-              v-for="key in previewKeys"
-              :key="key"
-              :value="key"
-              :label="previewLabel(key)"
-            />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="关闭预览">
-          <el-select v-model="sx.preview.closeShortcut" style="width: 200px">
-            <el-option
-              v-for="key in previewKeys"
-              :key="key"
-              :value="key"
-              :label="previewLabel(key)"
-            />
-          </el-select>
-        </el-form-item>
-      </el-form>
-    </el-card>
   </div>
 </template>
 
@@ -147,9 +101,5 @@ const captureHint = computed(() => {
 .field-hint {
   color: var(--text-muted);
   font-size: 12px;
-}
-
-.preview-form {
-  margin-top: 12px;
 }
 </style>

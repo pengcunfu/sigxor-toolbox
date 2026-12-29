@@ -76,15 +76,6 @@ public partial class App : System.Windows.Application
             return;
         }
 
-        int previewIndex = Array.FindIndex(e.Args, a =>
-            string.Equals(a, SigXorPreviewProbe.Argument, StringComparison.OrdinalIgnoreCase));
-        if (previewIndex >= 0)
-        {
-            string report = previewIndex + 1 < e.Args.Length ? e.Args[previewIndex + 1] : "";
-            RunSigXorPreviewProbeAsync(report);
-            return;
-        }
-
         int themeIndex = Array.FindIndex(e.Args, a =>
             string.Equals(a, SigXorThemeProbe.Argument, StringComparison.OrdinalIgnoreCase));
         if (themeIndex >= 0)
@@ -201,19 +192,9 @@ public partial class App : System.Windows.Application
             return;
         }
 
-        // 命令行里带文件路径：转给主实例弹预览（文件关联 / 右键「打开方式」都走这里）
-        var fileArgs = e.Args
-            .Where(a => !a.StartsWith("--", StringComparison.Ordinal))
-            .Where(a => !string.IsNullOrWhiteSpace(a))
-            .Where(File.Exists)
-            .ToArray();
-
         // 单实例只约束正式实例；开发模式（make run）不抢互斥锁，可与正式版并存
         if (!DevMode.IsEnabled && !SingleInstance.TryStartAsPrimary())
         {
-            // 二次启动：把文件路径转给主实例后退出
-            if (fileArgs.Length > 0)
-                SingleInstance.ForwardFilesToPrimary(fileArgs);
             Shutdown();
             return;
         }
@@ -235,14 +216,11 @@ public partial class App : System.Windows.Application
 
         // 启动时不显示任何窗口，只驻留托盘。主窗口 = 启动器（预热后挂到
         // Application.MainWindow）；热键挂在专用隐藏 HWND 上，功能页一律走工具窗。
-        // 开发模式不参与单实例，也不监听正式实例的唤醒事件与文件转发管道；
+        // 开发模式不参与单实例，也不监听正式实例的唤醒事件；
         // 没有正式实例在运行时照常注册全局热键，否则 make run 调试时截图键 /
-        // 空格预览 / 快捷键全部无反应。与正式版并存时跳过注册。
+        // 快捷键全部无反应。与正式版并存时跳过注册。
         if (!DevMode.IsEnabled)
-        {
             SingleInstance.StartActivateListener(Dispatcher, ShowMainWindow);
-            SingleInstance.StartFileListener(Dispatcher, paths => _sigXor?.ShowPreviewForPaths(paths));
-        }
         if (DevMode.ShouldRegisterHotkeys())
         {
             EnsureHotkeyHost();
@@ -256,22 +234,14 @@ public partial class App : System.Windows.Application
         _tray.MainWindowRequested += () => Dispatcher.InvokeAsync(ShowMainWindow);
         _tray.ExitRequested += ExitApp;
 
-        // SigXor 模块：文件快速预览 / 区域截图 OCR 取色
+        // SigXor 模块：区域截图 OCR 取色
         _sigXor = new SigXorHost(Dispatcher);
         _sigXor.NotificationRequested += (title, message) =>
             Dispatcher.BeginInvoke(new Action(() => _tray?.ShowBalloon(message, Forms.ToolTipIcon.Info)));
         _sigXor.Initialize();
         StartupTrace.Mark("SigXor.Initialize");
 
-        _tray.FilePreviewRequested += () => Dispatcher.InvokeAsync(() => ShowFilePreviewDialog());
         _tray.ScreenshotRequested += () => Dispatcher.InvokeAsync(() => _sigXor?.StartCapture());
-
-        // 首次启动就带了文件路径：直接弹预览浮窗
-        if (fileArgs.Length > 0)
-        {
-            Dispatcher.BeginInvoke(new Action(() => _sigXor?.ShowPreviewForPaths(fileArgs)),
-                System.Windows.Threading.DispatcherPriority.ApplicationIdle);
-        }
 
         // 启动时带调试路由（DEVENV_START_PAGE）就只打开目标页 / 工具窗，不再额外弹主界面
         var startPage = Environment.GetEnvironmentVariable("DEVENV_START_PAGE");
@@ -392,46 +362,15 @@ public partial class App : System.Windows.Application
         WebShellHost.Open("/settings?tab=" + tab);
     }
 
-    /// <summary>托盘「文件快速预览…」：选择文件后弹出预览浮窗。</summary>
-    private void ShowFilePreviewDialog()
-    {
-        var dlg = new Forms.OpenFileDialog
-        {
-            Title = "选择要预览的文件",
-            Multiselect = true,
-            CheckFileExists = true,
-        };
-        if (dlg.ShowDialog() != Forms.DialogResult.OK)
-            return;
-        _sigXor?.ShowPreviewForPaths(dlg.FileNames);
-    }
-
     #region 全局异常
 
-    /// <summary>SigXor 预览链路探针的异步执行入口：跑完写报告文件再退出进程。</summary>
-    private async void RunSigXorPreviewProbeAsync(string reportPath)
+    /// <summary>SigXor 全量自检入口：跑完写报告文件再退出进程。</summary>
+    private void RunSigXorDiagnosticsAsync(string reportPath)
     {
         int exitCode = 1;
         try
         {
-            exitCode = await SigXorPreviewProbe.RunAsync(
-                string.IsNullOrWhiteSpace(reportPath) ? [] : [reportPath]);
-        }
-        catch (Exception ex)
-        {
-            try { File.WriteAllText(reportPath, $"FATAL {ex}"); } catch { }
-        }
-
-        Shutdown(exitCode);
-    }
-
-    /// <summary>SigXor 全量自检的异步执行入口：跑完写报告文件再退出进程。</summary>
-    private async void RunSigXorDiagnosticsAsync(string reportPath)
-    {
-        int exitCode = 1;
-        try
-        {
-            exitCode = await SigXorDiagnostics.RunAllAsync(
+            exitCode = SigXorDiagnostics.Run(
                 string.IsNullOrWhiteSpace(reportPath) ? [] : [reportPath]);
         }
         catch (Exception ex)
@@ -786,7 +725,6 @@ public partial class App : System.Windows.Application
             Dispatcher.BeginInvoke(new Action(() => OpenFeatureOrLauncher("network")));
 
         // SigXor 模块接线：核心层与工具目录通过 HostCallbacks 触发模块能力
-        HostCallbacks.OnOpenFilePreview += () => Dispatcher.BeginInvoke(new Action(ShowFilePreviewDialog));
         HostCallbacks.OnOpenScreenshot += () => Dispatcher.BeginInvoke(new Action(() => _sigXor?.StartCapture()));
         HostCallbacks.OnOpenSigXorSettings += section => Dispatcher.BeginInvoke(new Action(() => OpenSigXorSettingsTab(section)));
         HostCallbacks.OnOpenSigXorUpdate += () => Dispatcher.BeginInvoke(new Action(() => _sigXor?.OpenUpdateWindow()));

@@ -27,9 +27,7 @@ public static class HostCallbacks
     // ARP 防护：后台监控发现高危事件时由宿主弹托盘气泡
     public static Action<ArpEventItem>? OnArpThreatDetected { get; set; }
 
-    // SigXor 模块（文件快速预览 / 区域截图 OCR 取色）
-    /// <summary>打开文件快速预览（选择文件后弹预览浮窗）。</summary>
-    public static Action? OnOpenFilePreview { get; set; }
+    // SigXor 模块（区域截图 OCR 取色）
     /// <summary>开始区域截图（选区 → OCR / 取色 / 保存）。</summary>
     public static Action? OnOpenScreenshot { get; set; }
     /// <summary>打开模块设置页的指定页签（常规 / 快捷键 / 服务与模型）。</summary>

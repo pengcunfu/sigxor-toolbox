@@ -22,7 +22,6 @@ using DevEnv.Core.NetworkWatch.Models;
 using DevEnv.Core.ServiceWatch.Models;
 using DevEnv.Core.Services;
 using DevEnv.Core.SigXor;
-using DevEnv.Core.SigXor.Markdown;
 using DevEnv.Core.SystemMonitor.Models;
 using DevEnv.Core.SystemInfo.Services;
 using DevEnv.Core.TextTools.Services;
@@ -40,7 +39,7 @@ namespace DevEnv.Host.WebShell;
 /// <summary>
 /// Vue SPA 与宿主之间的进程内 JSON-RPC。
 /// 传输用 WebView2 的 WebMessage：JS → C# 走 postMessage，C# → JS 走 PostWebMessageAsJson。
-/// 只接受 devenv.local 的消息；预览等不可信页面不能调用这里的方法。
+/// 只接受 devenv.local 的消息；其它来源页面不能调用这里的方法。
 /// </summary>
 internal sealed class WebShellBridge : IDisposable
 {
@@ -116,11 +115,6 @@ internal sealed class WebShellBridge : IDisposable
     {
         _core.WebMessageReceived += OnWebMessageReceived;
     }
-
-    public void PostPreviewOpen(IReadOnlyList<string> paths) =>
-        PostEvent("preview.open", new { paths });
-
-    public void PostPreviewClosed() => PostEvent("preview.closed", new { });
 
     public void PostEvent(string name, object? payload)
     {
@@ -1051,16 +1045,6 @@ internal sealed class WebShellBridge : IDisposable
                 return new OperationDto { Ok = true, Message = "设置已保存" };
             }
 
-            case "preview.current":
-                return new { paths = _window.PreviewPaths };
-
-            case "preview.close":
-                _window.ExitPreviewMode();
-                return new OperationDto { Ok = true, Message = "已关闭预览" };
-
-            case "preview.toggleSmall":
-                return new { ok = true, small = _window.TogglePreviewSmall() };
-
             case "wifi.scan":
             {
                 WifiScanResult result = await WifiPasswordService.ScanAsync();
@@ -1165,27 +1149,6 @@ internal sealed class WebShellBridge : IDisposable
                 (bool Ok, string Error) saved = NoteTextService.Write(path, text, encoding, lineEnding);
                 return new OperationDto { Ok = saved.Ok, Message = saved.Error };
             }
-
-            case "preview.openLegacy":
-            {
-                string path = GetString(parameters, "path") ?? "";
-                if (Application.Current is App app && !string.IsNullOrWhiteSpace(path))
-                    app.SigXorModule?.ShowPreviewForPaths([path], forceLegacy: true);
-                _window.ExitPreviewMode();
-                return new OperationDto { Ok = true, Message = "已在旧预览窗口中打开" };
-            }
-
-            case "preview.load":
-                return BuildPreview(GetString(parameters, "path") ?? "");
-
-            case "preview.markdown":
-                return BuildMarkdown(GetString(parameters, "path") ?? "");
-
-            case "preview.saveText":
-                return await SavePreviewTextAsync(parameters);
-
-            case "preview.saveHex":
-                return await SavePreviewHexAsync(parameters);
 
             case "update.check":
             {
@@ -1497,328 +1460,6 @@ internal sealed class WebShellBridge : IDisposable
         }
     }
 
-    private object BuildPreview(string path)
-    {
-        if (string.IsNullOrWhiteSpace(path))
-            return new { ok = false, error = "缺少路径" };
-
-        if (Directory.Exists(path))
-        {
-            List<FileEntry> folderEntries = FileSystemService.Enumerate(path);
-            return new
-            {
-                ok = true,
-                path,
-                name = new DirectoryInfo(path).Name,
-                directory = Directory.GetParent(path)?.FullName ?? "",
-                size = 0,
-                sizeText = "",
-                kind = "folder",
-                fileUrl = (string?)null,
-                text = (string?)null,
-                encoding = (string?)null,
-                hexText = (string?)null,
-                truncated = false,
-                notice = (string?)null,
-                entries = MapFolderEntries(folderEntries),
-            };
-        }
-
-        if (!File.Exists(path))
-            return new { ok = false, error = "文件不存在" };
-
-        ContentKind kind = FileTypeDetector.Detect(path);
-        var info = new FileInfo(path);
-        string? fileUrl = null;
-        string? text = null;
-        string? encodingName = null;
-        string? hexText = null;
-        string? hex = null;
-        string? notice = null;
-        bool truncated = false;
-        object? entries = null;
-
-        if (kind is ContentKind.Image or ContentKind.Svg or ContentKind.Audio
-            or ContentKind.Video or ContentKind.Pdf or ContentKind.Font or ContentKind.WebPage)
-        {
-            _window.FileServer?.Authorize(path);
-            fileUrl = "https://files.local/get?path=" + Uri.EscapeDataString(path);
-        }
-
-        switch (kind)
-        {
-            case ContentKind.Text:
-            case ContentKind.Code:
-            case ContentKind.Markdown:
-            case ContentKind.WebPage:
-            case ContentKind.Csv:
-            {
-                (string? text, string? encoding) loaded = TryReadPreviewText(path, out notice);
-                text = loaded.text;
-                encodingName = loaded.encoding;
-                break;
-            }
-            case ContentKind.Binary:
-            {
-                try
-                {
-                    const int maxBytes = 64 * 1024;
-                    using var stream = new FileStream(
-                        path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-                    int count = (int)Math.Min(stream.Length, maxBytes);
-                    var bytes = new byte[count];
-                    stream.ReadExactly(bytes);
-                    hexText = FormatHex(bytes);
-                    hex = Convert.ToHexString(bytes);
-                    truncated = stream.Length > maxBytes;
-                }
-                catch (Exception ex)
-                {
-                    notice = ex.Message;
-                }
-                break;
-            }
-            case ContentKind.Archive:
-            {
-                ArchiveListing listing = ArchiveListingService.List(path);
-                entries = listing.Entries.Select(entry => new
-                {
-                    name = entry.Path,
-                    fullPath = string.Empty,
-                    isDirectory = entry.IsDirectory,
-                    size = entry.Size ?? 0,
-                    sizeText = entry.Size is { } size ? FileEntry.FormatSize(size) : "",
-                    kind = entry.IsDirectory ? "Folder" : "File",
-                    kindText = entry.IsDirectory ? "文件夹" : "文件",
-                    modified = entry.Modified?.ToString("yyyy-MM-dd HH:mm:ss") ?? "",
-                }).ToList();
-                notice = listing.Notice;
-                break;
-            }
-            case ContentKind.Document:
-            {
-                string extension = Path.GetExtension(path).ToLowerInvariant();
-                bool supported = extension is
-                    ".docx" or ".docm" or
-                    ".xlsx" or ".xlsm" or ".xls" or
-                    ".pptx" or ".pptm";
-                if (!supported)
-                {
-                    notice = "此 Office 格式暂不支持内置网页预览，可用旧预览窗口打开。";
-                    break;
-                }
-
-                _window.FileServer?.Authorize(path);
-                fileUrl = "https://files.local/get?path=" + Uri.EscapeDataString(path);
-                break;
-            }
-            case ContentKind.Unknown:
-                notice = "无法识别此文件类型。";
-                break;
-        }
-
-        return new
-        {
-            ok = true,
-            path,
-            name = info.Name,
-            directory = info.DirectoryName ?? "",
-            size = info.Length,
-            sizeText = FileEntry.FormatSize(info.Length),
-            kind = kind.ToString(),
-            fileUrl,
-            text,
-            encoding = encodingName,
-            hexText,
-            hex,
-            truncated,
-            notice,
-            entries,
-        };
-    }
-
-    private async Task<object> SavePreviewTextAsync(JsonElement? parameters)
-    {
-        string path = GetString(parameters, "path") ?? "";
-        string text = GetString(parameters, "text") ?? "";
-        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
-            return new { ok = false, error = "文件不存在" };
-
-        string full;
-        try
-        {
-            full = Path.GetFullPath(path);
-        }
-        catch (Exception ex)
-        {
-            return new { ok = false, error = ex.Message };
-        }
-
-        bool inPreview = _window.PreviewPaths.Any(
-            item => string.Equals(Path.GetFullPath(item), full, StringComparison.OrdinalIgnoreCase));
-        if (!inPreview)
-            return new { ok = false, error = "文件不在当前预览队列，拒绝写入" };
-
-        ContentKind kind = FileTypeDetector.Detect(full);
-        if (kind is not (ContentKind.Text or ContentKind.Code or ContentKind.Csv or ContentKind.Markdown))
-            return new { ok = false, error = "此类型不支持文本编辑" };
-
-        try
-        {
-            byte[] original = await File.ReadAllBytesAsync(full);
-            Encoding detected = EncodingService.Detect(original);
-            bool writeBom = detected.GetPreamble().Length > 0
-                && original.AsSpan().StartsWith(detected.GetPreamble());
-            var option = EncodingService.Options.FirstOrDefault(
-                item => item.Encoding.CodePage == detected.CodePage && item.WriteBom == writeBom);
-            if (string.IsNullOrEmpty(option.Name))
-                option = EncodingService.Options.FirstOrDefault(
-                    item => item.Encoding.CodePage == detected.CodePage);
-            if (string.IsNullOrEmpty(option.Name))
-                option = EncodingService.Options[0];
-
-            byte[] bytes = EncodingService.EncodeWithBom(text, option.Encoding, option.WriteBom);
-            await AtomicFile.WriteAsync(full, bytes);
-            return new { ok = true, message = "已保存", size = bytes.Length };
-        }
-        catch (Exception ex)
-        {
-            return new { ok = false, error = "保存失败：" + ex.Message };
-        }
-    }
-
-    private async Task<object> SavePreviewHexAsync(JsonElement? parameters)
-    {
-        string path = GetString(parameters, "path") ?? "";
-        string hex = GetString(parameters, "hex") ?? "";
-        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
-            return new { ok = false, error = "文件不存在" };
-
-        string full;
-        try
-        {
-            full = Path.GetFullPath(path);
-        }
-        catch (Exception ex)
-        {
-            return new { ok = false, error = ex.Message };
-        }
-
-        bool inPreview = _window.PreviewPaths.Any(
-            item => string.Equals(Path.GetFullPath(item), full, StringComparison.OrdinalIgnoreCase));
-        if (!inPreview)
-            return new { ok = false, error = "文件不在当前预览队列，拒绝写入" };
-        if (FileTypeDetector.Detect(full) != ContentKind.Binary)
-            return new { ok = false, error = "此类型不支持十六进制编辑" };
-        if (new FileInfo(full).Length > 64 * 1024)
-            return new { ok = false, error = "文件超过 64 KB，暂不支持编辑" };
-
-        string cleaned = string.Concat(hex.Where(
-            c => !char.IsWhiteSpace(c) && c != ',' && c != '-' && c != ':'));
-        if (cleaned.Length == 0 || cleaned.Length % 2 != 0
-            || cleaned.Any(c => !Uri.IsHexDigit(c)))
-            return new { ok = false, error = "十六进制内容格式不正确" };
-
-        try
-        {
-            byte[] bytes = Convert.FromHexString(cleaned);
-            await AtomicFile.WriteAsync(full, bytes);
-            return new { ok = true, message = "已保存", size = bytes.Length };
-        }
-        catch (Exception ex)
-        {
-            return new { ok = false, error = "保存失败：" + ex.Message };
-        }
-    }
-
-    private static object BuildMarkdown(string path)
-    {
-        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
-            return new { ok = false, error = "文件不存在" };
-        if (FileTypeDetector.Detect(path) != ContentKind.Markdown)
-            return new { ok = false, error = "不是 Markdown 文件" };
-
-        try
-        {
-            (string? text, string? encoding) loaded = TryReadPreviewText(path, out string? notice);
-            if (loaded.text is null)
-                return new { ok = false, error = notice ?? "无法读取 Markdown 文件" };
-            string html = MarkdownRenderer.ToHtml(loaded.text);
-            return new { ok = true, html, encoding = loaded.encoding, truncated = notice is not null, notice };
-        }
-        catch (Exception ex)
-        {
-            return new { ok = false, error = ex.Message };
-        }
-    }
-
-    private static (string? text, string? encoding) TryReadPreviewText(string path, out string? notice)
-    {
-        notice = null;
-        try
-        {
-            const long maxBytes = 5 * 1024 * 1024;
-            var info = new FileInfo(path);
-            if (info.Length > maxBytes)
-            {
-                notice = $"文件大小 {FileEntry.FormatSize(info.Length)}，超过 5 MB 文本预览上限。";
-                return (null, null);
-            }
-
-            using var stream = new FileStream(
-                path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            var bytes = new byte[info.Length];
-            stream.ReadExactly(bytes);
-            Encoding encoding = EncodingService.Detect(bytes);
-            return (encoding.GetString(bytes), encoding.WebName);
-        }
-        catch (Exception ex)
-        {
-            notice = ex.Message;
-            return (null, null);
-        }
-    }
-
-    private static object[] MapFolderEntries(IReadOnlyList<FileEntry> entries) =>
-        entries.Select(entry => (object)new
-        {
-            name = entry.Name,
-            fullPath = entry.FullPath,
-            isDirectory = entry.IsDirectory,
-            size = entry.Length,
-            sizeText = entry.SizeText,
-            kind = entry.Kind.ToString(),
-            kindText = entry.KindText,
-            modified = entry.LastWriteTime.ToString("yyyy-MM-dd HH:mm:ss"),
-        }).ToArray();
-
-    private static string FormatHex(byte[] bytes)
-    {
-        var builder = new StringBuilder();
-        for (var offset = 0; offset < bytes.Length; offset += 16)
-        {
-            int count = Math.Min(16, bytes.Length - offset);
-            builder.Append(offset.ToString("X8")).Append("  ");
-            for (var i = 0; i < 16; i++)
-            {
-                if (i < count)
-                    builder.Append(bytes[offset + i].ToString("X2")).Append(' ');
-                else
-                    builder.Append("   ");
-                if (i == 7)
-                    builder.Append(' ');
-            }
-
-            builder.Append(" |");
-            for (var i = 0; i < count; i++)
-            {
-                byte value = bytes[offset + i];
-                builder.Append(value is >= 32 and < 127 ? (char)value : '.');
-            }
-            builder.Append('|').AppendLine();
-        }
-        return builder.ToString();
-    }
 
     private async Task DiagnoseNetworkAsync()
     {

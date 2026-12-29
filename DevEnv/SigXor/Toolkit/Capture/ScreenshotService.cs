@@ -121,8 +121,8 @@ public sealed class ScreenshotService : IDisposable
         {
             _virtualBounds = _screens.VirtualBounds;
 
-            // 待截取的目标就是我们自己的窗口（预览 / 设置在前台）时不要隐藏它们，
-            // 否则用户想截取预览内容，拍到的却只是底下的桌面。
+            // 待截取的目标就是我们自己的窗口（更新窗在前台）时不要隐藏它们，
+            // 否则用户想截取窗口内容，拍到的却只是底下的桌面。
             if (!IsOwnProcessForeground())
                 _visibility = WindowVisibilityScope.HideOwnedWindows();
             if (_visibility is { HiddenCount: > 0 })

@@ -22,28 +22,6 @@ public static class WebShellHost
 
     public static WebShellWindow? Window => _window;
 
-    /// <summary>是否处于 SPA 文件预览模式。</summary>
-    public static bool IsPreviewVisible => _window?.IsPreviewMode == true;
-
-    public static IntPtr PreviewHandle => _window?.PreviewHandle ?? IntPtr.Zero;
-    public static IReadOnlyList<string> PreviewPaths => _window?.PreviewPaths ?? [];
-
-    /// <summary>空格预览 / 文件关联：在主窗口内进入预览模式。</summary>
-    public static void ShowPreview(IEnumerable<string> paths)
-    {
-        var list = paths
-            .Where(path => !string.IsNullOrWhiteSpace(path))
-            .Where(path => File.Exists(path) || Directory.Exists(path))
-            .ToList();
-        if (list.Count == 0)
-            return;
-
-        EnsureWindow().ShowPreview(list);
-    }
-
-    /// <summary>退出 SPA 预览模式，恢复窗口几何与置顶状态。</summary>
-    public static void ClosePreview() => _window?.ExitPreviewMode();
-
     public static void Enable() => _enabled = true;
 
     /// <summary>启动后在后台把窗口与 SPA 预热好；失败由调用方记录，不阻塞启动。</summary>
@@ -122,7 +100,7 @@ public static class WebShellHost
         }
     }
 
-    /// <summary>为将来文件预览/图标服务预留：登记一个允许 files.local 读取的文件。</summary>
+    /// <summary>为图标服务预留：登记一个允许 files.local 读取的文件。</summary>
     public static void AuthorizeFile(string path) => EnsureWindow().FileServer?.Authorize(path);
 
     /// <summary>把 DEVENV_START_PAGE 的旧页面 id 映射成 SPA 路由。</summary>
@@ -158,7 +136,7 @@ public static class WebShellHost
         var window = new WebShellWindow();
         window.Closed += (_, _) =>
         {
-            // 窗口真被关闭后不能复用：清掉引用，下次 Show / ShowPreview 会重建窗口。
+            // 窗口真被关闭后不能复用：清掉引用，下次 Show 会重建窗口。
             if (ReferenceEquals(_window, window))
                 _window = null;
             var app = Application.Current;

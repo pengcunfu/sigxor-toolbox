@@ -29,9 +29,8 @@ public static class WindowsToolRunner
         ("info", "系统信息", "性能与监控", "查看系统详细信息"),
         ("planned_task", "计划任务", "性能与监控", "管理系统定时任务"),
         // SigXor 模块并入后新增的文件与截图类工具
-        ("file_preview", "文件快速预览", "文件与截图", "预览文档、图片、代码、压缩包等文件内容"),
         ("screenshot", "区域截图", "文件与截图", "截取屏幕区域，可提取文字或取色"),
-        ("sigxor_settings", "截屏与预览设置", "文件与截图", "配置截图快捷键、文件预览与 OCR 模型"),
+        ("sigxor_settings", "截屏设置", "文件与截图", "配置截图快捷键与 OCR 模型"),
     ];
 
     public static bool TryRun(string key, out string? error)
@@ -70,9 +69,6 @@ public static class WindowsToolRunner
                     HostCallbacks.OnActivateTab?.Invoke("tools/image");
                     break;
                 // SigXor 模块：走 HostCallbacks 回到宿主，由宿主调模块能力
-                case "file_preview":
-                    HostCallbacks.OnOpenFilePreview?.Invoke();
-                    break;
                 case "screenshot":
                     HostCallbacks.OnOpenScreenshot?.Invoke();
                     break;
