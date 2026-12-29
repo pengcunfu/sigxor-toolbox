@@ -7,7 +7,7 @@
 
 **DevEnv**（显示名「燧岚工具箱」）：.NET 10 + WinForms 薄宿主 + Vue 3 单页界面，主窗口由一个 WebView2 承载 SPA。解决方案是 `DevEnv.sln`。
 
-- `DevEnv/`：WinForms 薄宿主（托盘、热键、Hosts 编辑器、自更新），不依赖 WPF / XAML。程序集 / 进程 / 产物名是 `DevEnv`
+- `DevEnv/`：WinForms 薄宿主（热键、Hosts 编辑器、自更新），不依赖 WPF / XAML。程序集 / 进程 / 产物名是 `DevEnv`
 - `DevEnv.Core/`：服务层，持久化与各模块业务编排，界面进程内直调，无 HTTP
 - `DevEnv.Tests/`：xunit 单元测试，只引用 `DevEnv.Core`
 - `webui/`：Vue 3 + Vite + TypeScript + Pinia + Element Plus 单页，构建产物嵌入 exe
@@ -22,7 +22,7 @@
 | 文档 | 内容 |
 |------|------|
 | `docs/agents/webui-shell.md` | 主窗口壳、菜单、工具目录、SPA 路由、bridge |
-| `docs/agents/main-window.md` | 主窗口显示 / 托盘 / 开始菜单、性能诊断、WinForms 约定 |
+| `docs/agents/main-window.md` | 主窗口显示 / 开始菜单、性能诊断、WinForms 约定 |
 | `docs/agents/system-monitor.md` | 首页系统监控、原生采样、GPU / PDH 与设置持久化 |
 | `docs/agents/system-tools.md` | 工具路由、右键菜单、断网修复 |
 | `docs/agents/components-and-updates.md` | 自更新、NSIS 安装程序、发布瘦身 |

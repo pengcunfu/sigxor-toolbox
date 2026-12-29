@@ -17,8 +17,8 @@ using Forms = System.Windows.Forms;
 namespace DevEnv.Host;
 
 /// <summary>
-/// WinForms 宿主消息循环：探针分发、托盘、全局热键与单实例。
-/// 关闭主窗只是隐藏（进托盘），只有显式退出或自更新才真正结束进程。
+/// WinForms 宿主消息循环：探针分发、全局热键与单实例。
+/// 不常驻托盘也不在后台运行：关闭主窗口即退出进程。
 /// 主界面是 <see cref="WebShellWindow"/>（单个 WebView2 承载 Vue SPA），不再依赖 WPF。
 /// </summary>
 public partial class HostApplication : Forms.ApplicationContext
@@ -30,7 +30,6 @@ public partial class HostApplication : Forms.ApplicationContext
 
     /// <summary>仅用于 RegisterHotKey 的消息窗口，不承载任何功能页面。</summary>
     private MessageWindow? _hotkeyHost;
-    private TrayIconHost? _tray;
     private GlobalHotkeys? _hotkeys;
     private bool _exiting;
     private bool _idleScheduled;
@@ -156,8 +155,8 @@ public partial class HostApplication : Forms.ApplicationContext
         WebShellHost.Enable();
         StartupTrace.Mark("webui mode");
 
-        // 启动时不显示任何窗口，只驻留托盘。主窗口在首个空闲时预热并显示；
-        // 热键挂在专用隐藏 HWND 上。
+        // 不驻留托盘也不在后台运行：主窗口在首个空闲时预热并直接显示，
+        // 关闭主窗口即退出进程；热键挂在专用隐藏 HWND 上，仅在运行期间可用。
         if (!DevMode.IsEnabled)
             SingleInstance.StartActivateListener(ShowMainWindow);
         if (DevMode.ShouldRegisterHotkeys())
@@ -166,16 +165,12 @@ public partial class HostApplication : Forms.ApplicationContext
             StartupTrace.Mark("hotkey host");
         }
 
-        _tray = new TrayIconHost("燧岚工具箱", LoadAppIcon());
-        StartupTrace.Mark("tray icon");
-        // 单击托盘 / 「显示主窗口」= 打开主窗口
-        _tray.MainWindowRequested += () => UiDispatcher.Post(ShowMainWindow);
-        _tray.ExitRequested += ExitApp;
+        WebShellHost.MainWindowClosed += () => UiDispatcher.Post(ExitApp);
 
         var startPage = Environment.GetEnvironmentVariable("DEVENV_START_PAGE");
 
         // 启动后的首个空闲时刻预热主窗口（屏幕外完成布局与首帧渲染），
-        // 之后托盘 / Ctrl+Alt+D 唤起时只是把窗口摆出来，不再临时创建、不会闪。
+        // 之后 Ctrl+Alt+D / 二次启动唤起时只是把窗口摆出来，不再临时创建、不会闪。
         Forms.Application.Idle += OnFirstIdle;
         _pendingStartPage = startPage;
 
@@ -259,21 +254,23 @@ public partial class HostApplication : Forms.ApplicationContext
             if (!string.IsNullOrWhiteSpace(UpdateStartupHooks.UpdatedTo))
             {
                 File.WriteAllText(UpdatePaths.MarkerPath, DateTime.UtcNow.ToString("O"));
-                _tray?.ShowBalloon($"已更新到 v{UpdateStartupHooks.UpdatedTo}", Forms.ToolTipIcon.Info);
+                StartupTrace.Mark("updated to v" + UpdateStartupHooks.UpdatedTo);
                 return;
             }
 
             if (UpdateStartupHooks.ManualRollback)
             {
-                _tray?.ShowBalloon("已手动回滚到上一版本", Forms.ToolTipIcon.Info);
+                Forms.MessageBox.Show(
+                    "已手动回滚到上一版本。", "燧岚工具箱",
+                    Forms.MessageBoxButtons.OK, Forms.MessageBoxIcon.Information);
                 return;
             }
 
             if (!string.IsNullOrWhiteSpace(UpdateStartupHooks.RolledBackTo))
             {
-                _tray?.ShowBalloon(
-                    $"更新失败，已回滚到 v{UpdateStartupHooks.RolledBackTo}",
-                    Forms.ToolTipIcon.Warning);
+                Forms.MessageBox.Show(
+                    $"更新失败，已回滚到 v{UpdateStartupHooks.RolledBackTo}。", "燧岚工具箱",
+                    Forms.MessageBoxButtons.OK, Forms.MessageBoxIcon.Warning);
                 return;
             }
 
@@ -384,7 +381,7 @@ public partial class HostApplication : Forms.ApplicationContext
 
     #endregion
 
-    #region 主窗与托盘
+    #region 主窗
 
     /// <summary>
     /// 创建仅用于 RegisterHotKey 的消息窗口（HWND_MESSAGE），
@@ -402,7 +399,7 @@ public partial class HostApplication : Forms.ApplicationContext
         EnsureHotkeys(_hotkeyHost.Handle);
     }
 
-    /// <summary>托盘「显示主窗口」/ 单击托盘 / Ctrl+Alt+D / 二次启动：打开产品主窗口。</summary>
+    /// <summary>Ctrl+Alt+D / 二次启动：显示并激活产品主窗口。</summary>
     private void ShowMainWindow() => WebShellHost.Open();
 
     /// <summary>
@@ -426,13 +423,6 @@ public partial class HostApplication : Forms.ApplicationContext
         // 更新器会等本进程退出后才替换 exe；任何清理步骤出错都不能拦住退出。
         try
         {
-            if (_tray is not null)
-            {
-                _tray.Visible = false;
-                _tray.Dispose();
-                _tray = null;
-            }
-
             _hotkeys?.Dispose();
             _hotkeys = null;
             try { _hotkeyHost?.Dispose(); } catch { /* 已在退出路径 */ }
@@ -449,25 +439,6 @@ public partial class HostApplication : Forms.ApplicationContext
             try { ExitThread(); } catch { /* 消息循环尚未启动 */ }
             // 个别 COM / 浏览器子进程会让清理滞留；更新器和用户都要求进程确实退出。
             Environment.Exit(0);
-        }
-    }
-
-    private static System.Drawing.Icon? LoadAppIcon()
-    {
-        // Debug 构建用蓝底变体，托盘 / 窗口图标与正式版肉眼可区分
-#if DEBUG
-        var resourceName = "icon-debug.ico";
-#else
-        var resourceName = "icon.ico";
-#endif
-        var path = BundledResources.GetPath(resourceName);
-        try
-        {
-            return File.Exists(path) ? new System.Drawing.Icon(path) : null;
-        }
-        catch
-        {
-            return null;
         }
     }
 
@@ -515,8 +486,11 @@ public partial class HostApplication : Forms.ApplicationContext
     private void ShowHotkeyFailure(string hotkey, string action)
     {
         UiDispatcher.Post(() =>
-            _tray?.ShowBalloon($"快捷键 {hotkey}（{action}）注册失败，可能已被其它程序占用或格式无效。",
-                Forms.ToolTipIcon.Warning));
+            Forms.MessageBox.Show(
+                $"快捷键 {hotkey}（{action}）注册失败，可能已被其它程序占用或格式无效。",
+                "燧岚工具箱",
+                Forms.MessageBoxButtons.OK,
+                Forms.MessageBoxIcon.Warning));
     }
 
     /// <summary>录制快捷键期间挂起全局热键；结束后恢复。</summary>
@@ -546,17 +520,11 @@ public partial class HostApplication : Forms.ApplicationContext
 
     private void WireHostCallbacks()
     {
-        HostCallbacks.OnTrayIconChanged += visible =>
-            UiDispatcher.Post(() =>
-            {
-                if (_tray is not null)
-                    _tray.Visible = visible;
-            });
         HostCallbacks.OnGlobalHotkeysChanged += () =>
             UiDispatcher.Post(() => ApplyGlobalHotkeys());
         HotkeyCaptureState.Changed += OnHotkeyCaptureChanged;
         HostCallbacks.OnExitApp += () => UiDispatcher.Post(ExitApp);
-        // 更新时也要走完整的退出路径：先释放托盘 / 钩子 / 窗口，更新器才能拿到 exe 锁。
+        // 更新时也要走完整的退出路径：先释放热键 / 窗口，更新器才能拿到 exe 锁。
         HostCallbacks.OnBeforeExitForUpdate += () => UiDispatcher.Post(ExitApp);
         HostCallbacks.SetClipboardText += text =>
             UiDispatcher.Post(() =>

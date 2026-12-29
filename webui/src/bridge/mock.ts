@@ -484,9 +484,6 @@ export function handleMockRequest(request: { id: number; method: string; params?
     case 'system.run':
       return { ok: true, message: `已请求运行系统工具 ${String(params.key ?? '')}（浏览器模拟）` }
 
-    case 'window.hide':
-      return { ok: true, message: '已请求隐藏主窗口（浏览器模拟）' }
-
     case 'log.error':
       console.error('[webui mock]', params.message, params.stack)
       return { ok: true }
@@ -498,7 +495,6 @@ export function handleMockRequest(request: { id: number; method: string; params?
 
 function mockConfig() {
   return {
-    trayIcon: true,
     selfStarting: false,
     baseEnvPath: '',
     language: 'zh-CN',

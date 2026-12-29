@@ -35,10 +35,6 @@ async function onDarkChange(value: string | number | boolean) {
           </div>
         </el-form-item>
 
-        <el-form-item label="显示托盘图标">
-          <el-switch v-model="config.trayIcon" />
-        </el-form-item>
-
         <el-form-item label="开机自启">
           <div class="field-row">
             <el-switch v-model="config.selfStarting" />

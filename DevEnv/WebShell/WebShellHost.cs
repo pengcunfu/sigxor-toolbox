@@ -5,8 +5,8 @@ using Forms = System.Windows.Forms;
 namespace DevEnv.Host.WebShell;
 
 /// <summary>
-/// Vue 主窗口宿主：单实例、单 WebView2。托盘、热键、二次启动、DEVENV_START_PAGE
-/// 都从这里打开。
+/// Vue 主窗口宿主：单实例、单 WebView2。热键、二次启动、DEVENV_START_PAGE
+/// 都从这里打开；用户关闭主窗口时触发 <see cref="MainWindowClosed"/> 退出进程。
 /// </summary>
 public static class WebShellHost
 {
@@ -15,6 +15,9 @@ public static class WebShellHost
     private static WebShellWindow? _window;
     private static Forms.Timer? _pendingOpenTimer;
     private static bool _enabled;
+
+    /// <summary>用户关闭主窗口（不是退出流程调用 <see cref="Close"/>）。宿主据此退出进程。</summary>
+    public static event Action? MainWindowClosed;
 
     /// <summary>主界面是否已启用 Vue 壳。2.0 起由 App 启动时固定启用。</summary>
     public static bool IsEnabled => _enabled;
@@ -82,7 +85,7 @@ public static class WebShellHost
         window.ShowAndActivate();
     }
 
-    /// <summary>退出流程调用：放行关闭并释放 WebView2。</summary>
+    /// <summary>退出流程调用：关闭并释放 WebView2。</summary>
     public static void Close()
     {
         CancelPendingOpen();
@@ -93,7 +96,6 @@ public static class WebShellHost
 
         try
         {
-            window.PrepareForExit();
             window.Close();
         }
         catch
@@ -139,8 +141,10 @@ public static class WebShellHost
         window.FormClosed += (_, _) =>
         {
             // 窗口真被关闭后不能复用：清掉引用，下次 Show 会重建窗口。
-            if (ReferenceEquals(_window, window))
-                _window = null;
+            if (!ReferenceEquals(_window, window))
+                return;
+            _window = null;
+            MainWindowClosed?.Invoke();
         };
         _window = window;
 

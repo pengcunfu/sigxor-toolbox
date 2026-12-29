@@ -63,7 +63,6 @@ public sealed class ConfigStore
 
     private static JObject CreateDefaultConfig() => new()
     {
-        ["TrayIcon"] = true,
         ["SelfStarting"] = false,
         ["BaseEnvPath"] = @"D:\ProgramBox\env",
         ["Language"] = "zh-CN",

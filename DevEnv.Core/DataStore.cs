@@ -33,7 +33,6 @@ public sealed class DataStore
             {
                 ["Config"] = new JObject
                 {
-                    ["TrayIcon"] = true,
                     ["SelfStarting"] = false,
                     ["BaseEnvPath"] = @"D:\ProgramBox\env",
                     ["Language"] = "zh-CN",

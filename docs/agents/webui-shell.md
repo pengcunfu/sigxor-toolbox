@@ -5,9 +5,9 @@
 
 ## 入口与窗口
 
-- 入口：托盘单击、「显示主窗口」、二次启动或 `Ctrl+Alt+D` → `WebShellHost.Open()` → `DevEnv/WebShell/WebShellWindow.cs`（WinForms `Form`，无 XAML）。
+- 入口：二次启动或 `Ctrl+Alt+D` → `WebShellHost.Open()` → `DevEnv/WebShell/WebShellWindow.cs`（WinForms `Form`，无 XAML）。
 - 主界面是单个 WinForms `WebView2` 控件承载的 Vue SPA，使用 **系统标题栏**（`FormBorderStyle.Sizable`）：程序图标、标题、最小化 / 最大化 / 关闭、拖动与边缘缩放全部由系统标题栏承担，系统标题栏文字由 SPA 写入 `document.title`（格式 `燧岚工具箱 · 页面标题`，路由 `afterEach` 更新），`WebShellWindow` 监听 `DocumentTitleChanged` 同步到 `Text`。`MenuBar.vue` 只负责顶部菜单（菜单项与设置 / 帮助，不绘制品牌标识），**不要**再往菜单栏加窗口按钮或恢复无边框自绘标题栏（`FramelessWindowFrame` 已删除）；
-- 默认 960 × 680 DIP，首次显示经 `CursorScreen` 居中到鼠标所在显示器工作区，主界面非置顶，失焦不自动收起，`Esc` / Win 键 / 托盘退出才收起。
+- 默认 960 × 680 DIP，首次显示经 `CursorScreen` 居中到鼠标所在显示器工作区，主界面非置顶，失焦不自动收起，按 Win 键最小化到任务栏，关闭窗口即退出程序（不常驻托盘、不在后台运行）。
 - AI 助手已独立为 SigXorAI，熔岩剪贴板已独立为 SigXorClipboard，熔岩翻译与语音输入已独立为单独项目，文件快速预览已独立为 SigXorQuickLook，编码工具箱已独立为 SigEncrypt，截屏（截图 OCR 取色）已独立为 SigCapture，都不再出现在顶部菜单或工具目录；DevEnv 不再有独立窗口。
 - **不要再恢复任何独立启动器、工具窗、设置窗或关于窗，也不要重新引入 WPF / XAML 界面**。
 
@@ -58,7 +58,7 @@ WxImage / WxMusic / WxVideo 三个媒体工具已移除（2.3.x），图片、�
 ## 迁移状态（P2–P5）
 
 - P2–P3 已迁移全部工具（表单 / 文件工具 + 进程 / 服务 / 网络 / 端口 / 测速 / 断网修复 + WiFi 密码查看器），页面在 `webui/src/tools/`，按路由懒加载。原 WxMedia 三件套（图片 / 音乐 / 视频）已移除，文件预览已独立为 SigXorQuickLook；JSON 格式化器、WxNote 记事本、文本对比与文件哈希计算器已删除，编码工具箱已独立为 SigEncrypt，ARP 防护已独立为 SigARP，截屏已独立为 SigCapture。
-- P3 已迁移开发环境（`#/devenv`，`DevEnvWorkspace.vue`）与熔岩环境（`#/lava`，`LavaWorkspace.vue`）；原 P4 剪贴板已独立为 SigXorClipboard，DevEnv 不再提供 `#/clipboard` 路由、`Ctrl+Space` 热键、托盘入口或 `clipboard.*` 历史接口（`clipboard.setText` 仅保留给页面内复制按钮）。
+- P3 已迁移开发环境（`#/devenv`，`DevEnvWorkspace.vue`）与熔岩环境（`#/lava`，`LavaWorkspace.vue`）；原 P4 剪贴板已独立为 SigXorClipboard，DevEnv 不再提供 `#/clipboard` 路由、`Ctrl+Space` 热键或 `clipboard.*` 历史接口（`clipboard.setText` 仅保留给页面内复制按钮）。
 - `files.local` 的 206 响应必须用限长流（`RangeReadStream`），WebView2 会读完整个传入的 Stream，不认 `Content-Length`。
 
 ## 自检

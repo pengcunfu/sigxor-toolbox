@@ -7,6 +7,7 @@
 ## [2.3.41] - 2026-12-29
 
 ### Changed
+- 移除托盘图标与后台运行：删除 `DevEnv/Infrastructure/TrayIconHost.cs`，`App.cs` 不再创建托盘、不再通过托盘气泡提示更新与热键结果（改为 `MessageBox` / 启动日志）；主窗口关闭按钮直接退出进程（`WebShellHost.MainWindowClosed` → `ExitApp`），不再 `Hide()` 进托盘；按 Win 键改为最小化到任务栏；`WebShellBridge` 移除 `window.hide`，SPA 去掉 `Esc` 隐藏窗口；删除 `AppConfig.TrayIcon`、`HostCallbacks.OnTrayIconChanged` 与设置页「显示托盘图标」开关（`data.json` 旧字段忽略）；文档同步更新
 - 截屏功能（区域截图、OCR 文字识别、像素取色）独立为单独项目 SigCapture（`..\SigCapture`，显示名「燧岚截屏」，纯 .NET WinForms 托盘应用）：DevEnv 移除托盘「区域截图」入口、系统工具 `screenshot` / `sigxor_settings`、顶部菜单与设置页里的截屏相关项（设置页精简为「常规」「快捷键」两页签）
 
 ### Removed

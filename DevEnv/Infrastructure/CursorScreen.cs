@@ -6,7 +6,7 @@ namespace DevEnv.Host.Infrastructure;
 
 /// <summary>
 /// 把窗口放到鼠标所在显示器的工作区中心。
-/// 多屏时不能只看主屏：热键 / 托盘唤起时必须跟光标走。
+/// 多屏时不能只看主屏：热键 / 二次启动唤起时必须跟光标走。
 /// </summary>
 public static class CursorScreen
 {

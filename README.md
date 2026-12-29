@@ -66,7 +66,7 @@
 
 | 操作 | 快捷键 / 入口 |
 |------|---------------|
-| 显示主窗口 | 单击托盘图标、右键「显示主窗口」或 `Ctrl+Alt+D` |
+| 显示主窗口 | `Ctrl+Alt+D` 或再次启动程序（关闭窗口即退出，不常驻托盘） |
 | 熔岩剪贴板 | `Ctrl+Space` |
 | 设置 / 关于与帮助 | 主窗口菜单栏「设置」/「帮助」 |
 
@@ -76,7 +76,7 @@
 
 ## 技术栈
 
-- **宿主**：.NET 10 + WinForms（`WinExe`），托盘、全局热键、原生浮层与自更新，不依赖 WPF
+- **宿主**：.NET 10 + WinForms（`WinExe`），全局热键、原生浮层与自更新，不依赖 WPF
 - **界面**：Vue 3 + Vite + TypeScript + Pinia + Element Plus，运行在单个 WebView2；`webui/dist` 按内容指纹嵌入 exe
 - **服务层**：`DevEnv.Core` 普通类库，按功能分子目录，界面进程内直调
 - **官网 / 文档**：Vue 3 + Vite + markdown-it，部署在 Cloudflare Pages
@@ -85,7 +85,7 @@
 
 | 路径 | 说明 |
 |------|------|
-| `DevEnv/` | WinForms 宿主：主窗口（WebView2）、托盘、热键、原生浮层、更新器入口 |
+| `DevEnv/` | WinForms 宿主：主窗口（WebView2）、热键、原生浮层、更新器入口 |
 | `DevEnv.Core/` | 应用服务层：环境、网络、进程、更新 |
 | `DevEnv.Tests/` | xunit 单元测试（只引用 `DevEnv.Core`） |
 | `webui/` | 主界面的 Vue 单页应用与工具页面 |

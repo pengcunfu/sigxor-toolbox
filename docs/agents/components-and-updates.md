@@ -10,7 +10,7 @@ DevEnv 当前没有可选组件：OCR（截屏）已随 SigCapture 独立，语�
 ## 自更新
 
 - **不再使用 Velopack**。发布物是便携 `DevEnv-<ver>-win-x64.zip` 与 NSIS 安装程序 `DevEnv-<ver>-win-x64-setup.exe`。
-- **zip 内只有 `DevEnv.exe` + `NOTICE`**，解压即用：图标、熔岩配置模板、`Resources/tools/7zr.exe` 与 `LICENSE` 都作为 `bundled/...` 嵌入资源编译进 exe，由 `DevEnv.Core/BundledResources` 在首次使用时解压到 `文档\FNSoftware\DevEnv\AppData\BundledResources\{内容指纹}`（同指纹目录直接复用，旧指纹目录隔 1 小时清理）。托盘 / 窗口图标、系统工具 PNG、软件目录与进程定义、config / mirrors 模板、7z 解压都从这里取路径；不要改回往发布目录写 `Resources/`。
+- **zip 内只有 `DevEnv.exe` + `NOTICE`**，解压即用：图标、熔岩配置模板、`Resources/tools/7zr.exe` 与 `LICENSE` 都作为 `bundled/...` 嵌入资源编译进 exe，由 `DevEnv.Core/BundledResources` 在首次使用时解压到 `文档\FNSoftware\DevEnv\AppData\BundledResources\{内容指纹}`（同指纹目录直接复用，旧指纹目录隔 1 小时清理）。窗口图标、系统工具 PNG、软件目录与进程定义、config / mirrors 模板、7z 解压都从这里取路径；不要改回往发布目录写 `Resources/`。
 - 自研更新器在 `DevEnv.Core/Updates/`，流程是：`latest.json` → 下载 zip + SHA256 → 解压暂存 → 启动 `DevEnv.exe --updater apply --payload <staging> --pid <pid> --to <ver>` → 旧进程退出后备份 exe（旧包若有 `Resources/` 也一并备份），覆盖载荷、启动新版；新版启动成功写 `.update_ok`，30~45 秒看门狗未见标记或进程提前退出则恢复 `.bak` 并重启旧版，升级成功后删除旧 `Resources/` 残留。日志在 `文档\FNSoftware\DevEnv\AppData\updater.log`。
 - `UpdateService.CanUpdate` 只在便携目录可写、不是 `DevEnv.dll` 开发构建、也不是旧 Velopack `current\` 布局时为 true；否则关于页提示手动下载。旧 Velopack 用户需要一次性下载便携 zip 迁移。
 

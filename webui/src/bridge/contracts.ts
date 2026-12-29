@@ -48,7 +48,6 @@ export interface Catalog {
 }
 
 export interface AppConfig {
-  trayIcon: boolean
   selfStarting: boolean
   baseEnvPath: string
   language: string
@@ -412,7 +411,6 @@ export interface Api {
   }
   'tool.open': { params: { id: string }; result: OperationResult }
   'system.run': { params: { key: string }; result: OperationResult }
-  'window.hide': { params: void; result: OperationResult }
   'hotkeys.beginCapture': { params: void; result: OperationResult }
   'hotkeys.cancelCapture': { params: void; result: OperationResult }
   'update.check': { params: void; result: UpdateCheckResult }

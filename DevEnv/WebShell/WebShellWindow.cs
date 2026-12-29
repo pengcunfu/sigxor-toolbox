@@ -38,7 +38,6 @@ public sealed class WebShellWindow : Forms.Form
     private WinKeyDismissHook? _winKeyHook;
     private bool _initialized;
     private bool _environmentHeld;
-    private bool _allowClose;
     private bool _prewarmed;
     private bool _prewarmOffscreen;
     private string? _pendingRoute;
@@ -227,9 +226,6 @@ public sealed class WebShellWindow : Forms.Form
         await core.CapturePreviewAsync(
             CoreWebView2CapturePreviewImageFormat.Png, stream).ConfigureAwait(true);
     }
-
-    /// <summary>退出流程放行关闭；平时关闭只隐藏到托盘。</summary>
-    public void PrepareForExit() => _allowClose = true;
 
     /// <summary>启动失败时把原生错误面板显示出来，避免 WebView2 未就绪时只剩白窗。</summary>
     public void ShowStartupFailure(string title, string detail) => ShowFailure(title, detail);
@@ -420,19 +416,8 @@ public sealed class WebShellWindow : Forms.Form
 
     private void OnWindowsKeyPressed()
     {
-        // 只收起主窗口，不拦截 Win 键本身；开始菜单照常打开。
-        Hide();
-    }
-
-    protected override void OnFormClosing(FormClosingEventArgs e)
-    {
-        if (_allowClose)
-        {
-            base.OnFormClosing(e);
-            return;
-        }
-        e.Cancel = true;
-        Hide();
+        // 最小化主窗口，让开始菜单露出来；窗口仍留在任务栏，可随时还原。
+        WindowState = Forms.FormWindowState.Minimized;
     }
 
     protected override void OnFormClosed(FormClosedEventArgs e)
@@ -617,7 +602,7 @@ public sealed class WebShellWindow : Forms.Form
         _failureButtons.Controls.Add(CreateFailureButton("复制错误", (_, _) => CopyFailure()));
         _failureButtons.Controls.Add(CreateFailureButton("打开日志目录", (_, _) => OpenLogFolder()));
         _failureButtons.Controls.Add(CreateFailureButton("安装组件", (_, _) => DownloadWebView2()));
-        _failureButtons.Controls.Add(CreateFailureButton("收起窗口", (_, _) => Hide()));
+        _failureButtons.Controls.Add(CreateFailureButton("退出程序", (_, _) => HostCallbacks.OnExitApp?.Invoke()));
 
         layout.Controls.Add(_failureTitle, 0, 0);
         layout.Controls.Add(_failureDetail, 0, 1);

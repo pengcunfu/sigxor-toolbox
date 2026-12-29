@@ -3,7 +3,6 @@ namespace DevEnv.Core.Models;
 /// <summary>主程序设置项（data.json 的 Config 段）。</summary>
 public sealed class AppConfig
 {
-    public bool TrayIcon { get; set; } = true;
     public bool SelfStarting { get; set; }
     public string BaseEnvPath { get; set; } = string.Empty;
     public string Language { get; set; } = "zh-CN";

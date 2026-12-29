@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <!-- 宿主不再依赖 WPF：主界面是 WinForms 窗体承载单个 WebView2（Vue SPA），
-         托盘、原生浮层与对话框也都使用 WinForms / GDI+。 -->
+         原生浮层与对话框也都使用 WinForms / GDI+。 -->
     <UseWindowsForms>true</UseWindowsForms>
     <RootNamespace>DevEnv.Host</RootNamespace>
     <!-- 程序集名 / 进程名 / 产物名为 DevEnv（产出 DevEnv.exe），产品显示名仍是「燧岚工具箱」。

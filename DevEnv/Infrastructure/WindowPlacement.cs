@@ -51,7 +51,7 @@ public static class WindowPlacement
     }
 
     /// <summary>
-    /// 强制把窗口拉到前台。从托盘 / 全局热键唤起时，后台进程直接 Activate 常被
+    /// 强制把窗口拉到前台。从全局热键 / 二次启动唤起时，后台进程直接 Activate 常被
     /// Windows 焦点规则拒绝通过。
     /// </summary>
     public static void ForceForeground(IntPtr hwnd)

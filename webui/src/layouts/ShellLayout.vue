@@ -1,33 +1,11 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import MenuBar from '@/components/chrome/MenuBar.vue'
 import StatusBar from '@/components/chrome/StatusBar.vue'
-import { rpc } from '@/bridge/rpc'
 import { useAppStore } from '@/stores/app'
 
 const app = useAppStore()
 const route = useRoute()
-
-function isPopupOpen() {
-  return Array.from(document.querySelectorAll('.el-popper')).some(
-    (element) => element.getClientRects().length > 0,
-  )
-}
-
-function onKeydown(event: KeyboardEvent) {
-  if (event.key !== 'Escape' || event.isComposing)
-    return
-
-  // 让 Element Plus 与顶部菜单先关自己的下拉 / 对话框；没有弹层时才收起主窗口。
-  if (isPopupOpen() || document.querySelector('[data-menu-open]') || document.querySelector('.el-overlay'))
-    return
-
-  void rpc.invoke('window.hide').catch(() => {})
-}
-
-onMounted(() => window.addEventListener('keydown', onKeydown))
-onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
 </script>
 
 <template>

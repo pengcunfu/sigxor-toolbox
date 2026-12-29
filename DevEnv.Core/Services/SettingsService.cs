@@ -15,7 +15,6 @@ public sealed class SettingsService
         var json = _store.GetConfig();
         return new AppConfig
         {
-            TrayIcon = json.Value<bool?>("TrayIcon") != false,
             SelfStarting = json.Value<bool?>("SelfStarting") == true,
             BaseEnvPath = json.Value<string>("BaseEnvPath") ?? string.Empty,
             Language = json.Value<string>("Language") ?? "zh-CN",
@@ -25,14 +24,13 @@ public sealed class SettingsService
     }
 
     /// <summary>
-    /// 保存常规页拥有的字段（托盘 / 自启 / 环境目录 / 语言 / 主题）。
+    /// 保存常规页拥有的字段（自启 / 环境目录 / 语言 / 主题）。
     /// 不写快捷键字段，避免常规页用打开设置时的旧值覆盖「快捷键」页刚保存的值。
     /// </summary>
     public OperationResult SaveGeneral(AppConfig config)
     {
         var patch = new Newtonsoft.Json.Linq.JObject
         {
-            ["TrayIcon"] = config.TrayIcon,
             ["SelfStarting"] = config.SelfStarting,
             ["BaseEnvPath"] = config.BaseEnvPath,
             ["Language"] = config.Language,
@@ -42,8 +40,6 @@ public sealed class SettingsService
         var saved = _store.SaveConfig(patch);
         if (saved["SelfStarting"] is not null)
             AutostartHelper.Set(saved.Value<bool?>("SelfStarting") == true);
-        if (saved["TrayIcon"] is not null)
-            HostCallbacks.OnTrayIconChanged?.Invoke(saved.Value<bool?>("TrayIcon") != false);
 
         return OperationResult.Success("已保存");
     }

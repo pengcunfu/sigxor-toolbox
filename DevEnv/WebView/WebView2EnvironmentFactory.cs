@@ -16,7 +16,7 @@ internal static class WebView2EnvironmentFactory
     private static int _activeWebViews;
 
     /// <summary>
-    /// 主 SPA 与托盘工具共用的精简 Chromium 参数：关掉扩展/同步/后台联网等。
+    /// 主 SPA 共用的精简 Chromium 参数：关掉扩展/同步/后台联网等。
     /// 不再启用 low-end 模式，给 Vue + Element Plus 留足够的 JS 堆。
     /// </summary>
     private static readonly string BrowserArgs = string.Join(' ',

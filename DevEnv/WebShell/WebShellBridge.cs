@@ -987,12 +987,6 @@ internal sealed class WebShellBridge : IDisposable
                 return new OperationDto { Ok = result.Ok, Message = result.DisplayMessage };
             }
 
-            case "window.hide":
-            {
-                UiDispatcher.Post(_window.Hide);
-                return new OperationDto { Ok = true, Message = "已隐藏主窗口" };
-            }
-
             case "log.error":
             {
                 string message = GetString(parameters, "message") ?? "unknown";

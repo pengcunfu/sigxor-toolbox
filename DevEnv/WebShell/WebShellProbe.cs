@@ -11,7 +11,7 @@ namespace DevEnv.Host.WebShell;
 /// <summary>
 /// Vue 壳自检：--webui-check [report]
 /// 验证窗口加载、Bridge 握手、工具菜单、设置页、主题事件、RPC 往返与 console error。
-/// 跑完由 App 退出进程，不创建托盘、不抢单实例。
+/// 跑完由 App 退出进程，不抢单实例。
 /// </summary>
 public static class WebShellProbe
 {
