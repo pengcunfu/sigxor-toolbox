@@ -24,7 +24,7 @@ param(
 
     [string]$OutputDir = '',
 
-    [string]$Repository = 'pengcunfu/devenv.cn',
+    [string]$Repository = 'pengcunfu/sigxor-devenv',
 
     [string]$NsisDir = '',
 

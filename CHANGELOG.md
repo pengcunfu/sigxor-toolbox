@@ -7,6 +7,7 @@
 ## [2.3.41] - 2026-12-29
 
 ### Changed
+- 仓库地址由 `github.com/pengcunfu/devenv.cn` 迁移到 `github.com/pengcunfu/sigxor-devenv`：`UpdateService` 的 `latest.json` 源、`AppInfo.RepositoryUrl`、`DevEnv.csproj` 的 `RepositoryUrl`、README 徽章与链接、发版脚本默认仓库参数及 CHANGELOG compare 链接同步更新；官网与文档域名 `devenv.cn` 保持不变
 - 移除托盘图标与后台运行：删除 `DevEnv/Infrastructure/TrayIconHost.cs`，`App.cs` 不再创建托盘、不再通过托盘气泡提示更新与热键结果（改为 `MessageBox` / 启动日志）；主窗口关闭按钮直接退出进程（`WebShellHost.MainWindowClosed` → `ExitApp`），不再 `Hide()` 进托盘；按 Win 键改为最小化到任务栏；`WebShellBridge` 移除 `window.hide`，SPA 去掉 `Esc` 隐藏窗口；删除 `AppConfig.TrayIcon`、`HostCallbacks.OnTrayIconChanged` 与设置页「显示托盘图标」开关（`data.json` 旧字段忽略）；文档同步更新
 - 截屏功能（区域截图、OCR 文字识别、像素取色）独立为单独项目 SigCapture（`..\SigCapture`，显示名「燧岚截屏」，纯 .NET WinForms 托盘应用）：DevEnv 移除托盘「区域截图」入口、系统工具 `screenshot` / `sigxor_settings`、顶部菜单与设置页里的截屏相关项（设置页精简为「常规」「快捷键」两页签）
 
@@ -599,9 +600,9 @@
 - VitePress 在线文档与 GitHub Pages 部署
 - MIT 开源协议
 
-[Unreleased]: https://github.com/pengcunfu/devenv.cn/compare/v1.3.1...HEAD
-[1.3.1]: https://github.com/pengcunfu/devenv.cn/compare/v1.3.0...v1.3.1
-[1.3.0]: https://github.com/pengcunfu/devenv.cn/compare/v1.2.0...v1.3.0
-[1.2.0]: https://github.com/pengcunfu/devenv.cn/compare/v1.1.0...v1.2.0
-[1.1.0]: https://github.com/pengcunfu/devenv.cn/compare/v1.0.0...v1.1.0
-[1.0.0]: https://github.com/pengcunfu/devenv.cn/releases/tag/v1.0.0
+[Unreleased]: https://github.com/pengcunfu/sigxor-devenv/compare/v1.3.1...HEAD
+[1.3.1]: https://github.com/pengcunfu/sigxor-devenv/compare/v1.3.0...v1.3.1
+[1.3.0]: https://github.com/pengcunfu/sigxor-devenv/compare/v1.2.0...v1.3.0
+[1.2.0]: https://github.com/pengcunfu/sigxor-devenv/compare/v1.1.0...v1.2.0
+[1.1.0]: https://github.com/pengcunfu/sigxor-devenv/compare/v1.0.0...v1.1.0
+[1.0.0]: https://github.com/pengcunfu/sigxor-devenv/releases/tag/v1.0.0

@@ -9,9 +9,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/pengcunfu/devenv.cn/releases/latest"><img src="https://img.shields.io/github/v/release/pengcunfu/devenv.cn?label=release" alt="Release"></a>
-  <a href="https://github.com/pengcunfu/devenv.cn/actions/workflows/release.yml"><img src="https://github.com/pengcunfu/devenv.cn/actions/workflows/release.yml/badge.svg" alt="Release workflow"></a>
-  <a href="https://github.com/pengcunfu/devenv.cn/stargazers"><img src="https://img.shields.io/github/stars/pengcunfu/devenv.cn?style=flat" alt="Stars"></a>
+  <a href="https://github.com/pengcunfu/sigxor-devenv/releases/latest"><img src="https://img.shields.io/github/v/release/pengcunfu/sigxor-devenv?label=release" alt="Release"></a>
+  <a href="https://github.com/pengcunfu/sigxor-devenv/actions/workflows/release.yml"><img src="https://github.com/pengcunfu/sigxor-devenv/actions/workflows/release.yml/badge.svg" alt="Release workflow"></a>
+  <a href="https://github.com/pengcunfu/sigxor-devenv/stargazers"><img src="https://img.shields.io/github/stars/pengcunfu/sigxor-devenv?style=flat" alt="Stars"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-blue.svg" alt="License: Apache 2.0"></a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%2B%20x64-0078D4" alt="Platform">
   <img src="https://img.shields.io/badge/.NET-10-512BD4" alt=".NET 10">
@@ -49,7 +49,7 @@
 
 ## 下载与安装
 
-从 [Releases](https://github.com/pengcunfu/devenv.cn/releases/latest) 下载最新版本：
+从 [Releases](https://github.com/pengcunfu/sigxor-devenv/releases/latest) 下载最新版本：
 
 | 方式 | 文件 | 说明 |
 |------|------|------|
@@ -103,8 +103,8 @@
 - GNU Make 与 Git for Windows（提供 `sh.exe`；Windows 下也可直接用 PowerShell 调用脚本）
 
 ```bash
-git clone https://github.com/pengcunfu/devenv.cn.git
-cd devenv.cn
+git clone https://github.com/pengcunfu/sigxor-devenv.git
+cd sigxor-devenv
 
 make build     # 构建 webui 与整个解决方案（Release）
 make run       # 以 Debug 增量编译并运行主程序，界面走 Vite 开发服务器（npm run dev）
@@ -136,7 +136,7 @@ make package   # 便携 zip + NSIS 安装程序 + 组件包 + latest.json
 
 ## 参与贡献
 
-欢迎提交 [Issue](https://github.com/pengcunfu/devenv.cn/issues) 与 Pull Request。开始改动前请阅读 [AGENTS.md](AGENTS.md)，其中记录了项目结构、常用命令、硬性约定与 `docs/agents/` 参考文档索引。
+欢迎提交 [Issue](https://github.com/pengcunfu/sigxor-devenv/issues) 与 Pull Request。开始改动前请阅读 [AGENTS.md](AGENTS.md)，其中记录了项目结构、常用命令、硬性约定与 `docs/agents/` 参考文档索引。
 
 - 提交信息使用中文，格式为「`类型: 标题`」加正文说明
 - 服务层逻辑改动请补充单元测试
@@ -156,4 +156,4 @@ make package   # 便携 zip + NSIS 安装程序 + 组件包 + latest.json
 
 ---
 
-如果这个项目对你有帮助，欢迎点一个 ⭐ Star，或到 [Issues](https://github.com/pengcunfu/devenv.cn/issues) 反馈问题与建议。也可以邮件联系：<contact@fireneb.com>。
+如果这个项目对你有帮助，欢迎点一个 ⭐ Star，或到 [Issues](https://github.com/pengcunfu/sigxor-devenv/issues) 反馈问题与建议。也可以邮件联系：<contact@fireneb.com>。
