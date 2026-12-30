@@ -1,10 +1,10 @@
-﻿# 递增 DevEnv 版本号，并同步 VERSION / DevEnv/DevEnv.csproj / CHANGELOG.md。
+﻿# 递增 SigxorToolbox 版本号，并同步 VERSION / SigxorToolbox/SigxorToolbox.csproj / CHANGELOG.md。
 # 用法:
 #   .\scripts\bump-version.ps1                  # 递增补丁版本 (2.3.0 -> 2.3.1)
 #   .\scripts\bump-version.ps1 -Part minor      # 递增次版本
 #   .\scripts\bump-version.ps1 -Part major      # 递增主版本
 #   .\scripts\bump-version.ps1 -Note "说明文字" # CHANGELOG「未发布」为空时写入的条目
-#   .\scripts\bump-version.ps1 -SkipChangelog   # 只改 VERSION / csproj，不碰 CHANGELOG（make upgrade 用）
+#   .\scripts\bump-version.ps1 -SkipChangelog   # 只改 VERSION / csproj，不碰 CHANGELOG（跳过 CHANGELOG 校验）
 #   .\scripts\bump-version.ps1 -DryRun          # 只打印新版本号
 #
 # CHANGELOG 约定：若顶部有「## [未发布]」段且有实际条目，直接把该段改名为新版本；
@@ -26,7 +26,7 @@ $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 
 $versionPath = Join-Path $root 'VERSION'
-$csprojPath = Join-Path $root 'DevEnv\DevEnv.csproj'
+$csprojPath = Join-Path $root 'SigxorToolbox\SigxorToolbox.csproj'
 $changelogPath = Join-Path $root 'CHANGELOG.md'
 
 $current = ([System.IO.File]::ReadAllText($versionPath, [System.Text.Encoding]::UTF8)).Trim()
@@ -99,7 +99,7 @@ if (-not $SkipChangelog) {
 # 2) VERSION
 [System.IO.File]::WriteAllText($versionPath, "$new`n", $utf8NoBom)
 
-# 3) DevEnv/DevEnv.csproj
+# 3) SigxorToolbox/SigxorToolbox.csproj
 $csproj = [System.IO.File]::ReadAllText($csprojPath, [System.Text.Encoding]::UTF8)
 $csproj = $csproj -replace '<Version>[^<]*</Version>', "<Version>$new</Version>"
 $csproj = $csproj -replace '<AssemblyVersion>[^<]*</AssemblyVersion>', "<AssemblyVersion>$asm</AssemblyVersion>"

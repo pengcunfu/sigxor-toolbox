@@ -3,7 +3,7 @@ import vue from '@vitejs/plugin-vue'
 import { defineConfig } from 'vite'
 
 export default defineConfig({
-  // The host maps the dist folder to https://devenv.local/ and uses hash routing,
+  // The host maps the dist folder to https://sigxortoolbox.local/ and uses hash routing,
   // so relative asset URLs work from index.html and from any #/route.
   base: './',
   plugins: [vue()],

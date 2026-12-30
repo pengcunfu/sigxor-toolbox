@@ -1,5 +1,5 @@
 ﻿# Build the release artifacts.
-# Default: NSIS installer only -> <OutputDir>\DevEnv-<ver>-win-x64-setup.exe.
+# Default: NSIS installer only -> <OutputDir>\SigxorToolbox-Setup-<ver>-win-x64.exe.
 # -AllAssets: also emit the portable zip and latest.json used by the GitHub
 # Release / in-app updater (CI mode).
 # Intermediate publish / staging directories live in %TEMP% and are removed, so
@@ -8,12 +8,12 @@
 #   .\scripts\package-release.ps1
 #   .\scripts\package-release.ps1 -OutputDir .\artifacts\release -AllAssets
 # Output layout (default):
-#   <OutputDir>\DevEnv-<ver>-win-x64-setup.exe
+#   <OutputDir>\SigxorToolbox-Setup-<ver>-win-x64.exe
 # Output layout (-AllAssets):
-#   <OutputDir>\DevEnv-<ver>-win-x64.zip
-#   <OutputDir>\DevEnv-<ver>-win-x64.zip.sha256
-#   <OutputDir>\DevEnv-<ver>-win-x64-setup.exe
-#   <OutputDir>\DevEnv-<ver>-win-x64-setup.exe.sha256
+#   <OutputDir>\SigxorToolbox-<ver>-win-x64.zip
+#   <OutputDir>\SigxorToolbox-<ver>-win-x64.zip.sha256
+#   <OutputDir>\SigxorToolbox-Setup-<ver>-win-x64.exe
+#   <OutputDir>\SigxorToolbox-Setup-<ver>-win-x64.exe.sha256
 #   <OutputDir>\latest.json
 
 param(
@@ -24,7 +24,7 @@ param(
 
     [string]$OutputDir = '',
 
-    [string]$Repository = 'pengcunfu/sigxor-devenv',
+    [string]$Repository = 'pengcunfu/sigxor-toolbox',
 
     [string]$NsisDir = '',
 
@@ -35,7 +35,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
-$project = Join-Path $root 'DevEnv\DevEnv.csproj'
+$project = Join-Path $root 'SigxorToolbox\SigxorToolbox.csproj'
 $versionPath = Join-Path $root 'VERSION'
 
 if (-not (Test-Path $versionPath)) {
@@ -92,7 +92,7 @@ function Resolve-Makensis([string]$PreferredDir) {
     return $null
 }
 
-$workRoot = Join-Path ([System.IO.Path]::GetTempPath()) ("DevEnv-release-" + [guid]::NewGuid().ToString('N'))
+$workRoot = Join-Path ([System.IO.Path]::GetTempPath()) ("SigxorToolbox-release-" + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force -Path $workRoot | Out-Null
 
 try {
@@ -118,7 +118,7 @@ try {
 
     if ($AllAssets) {
         Write-Host "== 2/3 打包便携程序 =="
-        $appStage = Join-Path $workRoot "app\DevEnv-$semver-$Runtime"
+        $appStage = Join-Path $workRoot "app\SigxorToolbox-$semver-$Runtime"
         New-Item -ItemType Directory -Force -Path $appStage | Out-Null
         Copy-Item -LiteralPath $appExe -Destination $appStage -Force
         # 便携包只有 exe + NOTICE；图标 / 配置 / 7zr / LICENSE 都已嵌入 exe。
@@ -127,7 +127,7 @@ try {
             Copy-Item -LiteralPath $notice -Destination $appStage -Force
         }
 
-        $appZip = Join-Path $OutputDir "DevEnv-$semver-$Runtime.zip"
+        $appZip = Join-Path $OutputDir "SigxorToolbox-$semver-$Runtime.zip"
         # Compress-Archive writes non-ASCII entry names in the system ANSI codepage,
         # which garbles the Chinese exe name. Use ZipArchive so entry names are UTF-8.
         Add-Type -AssemblyName System.IO.Compression
@@ -182,7 +182,7 @@ try {
             -Destination (Join-Path $installerStage 'NOTICE') -Force
         Copy-Item -LiteralPath (Join-Path $root 'LICENSE') `
             -Destination (Join-Path $installerStage 'LICENSE') -Force
-        Copy-Item -LiteralPath (Join-Path $root 'DevEnv\Resources\icon.ico') `
+        Copy-Item -LiteralPath (Join-Path $root 'SigxorToolbox\Resources\icon.ico') `
             -Destination (Join-Path $installerStage 'icon.ico') -Force
 
         $installerOutput = Join-Path $installerStage 'installer-output.exe'
@@ -200,7 +200,7 @@ try {
         & $makensis @makensisArgs
         if ($LASTEXITCODE -ne 0) { throw "makensis failed" }
 
-        $setupExe = Join-Path $OutputDir "DevEnv-$semver-$Runtime-setup.exe"
+        $setupExe = Join-Path $OutputDir "SigxorToolbox-Setup-$semver-$Runtime.exe"
         Copy-Item -LiteralPath $installerOutput -Destination $setupExe -Force
         if ($AllAssets) {
             $setupHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $setupExe).Hash.ToLower()

@@ -1,5 +1,5 @@
 # ============================================================
-#  DevEnv - build / release entry point
+#  SigxorToolbox - build / release entry point
 #  Run `make` (or `make help`) for the target list.
 #
 #  KEEP THIS FILE PURE ASCII. GNU Make on Windows transcodes
@@ -35,8 +35,8 @@ endif
 # ============================================================
 #  CONFIG - keep in sync with .github/workflows/release.yml
 # ============================================================
-APP_ID      := DevEnv
-CSPROJ      := DevEnv/DevEnv.csproj
+APP_ID      := SigxorToolbox
+CSPROJ      := SigxorToolbox/SigxorToolbox.csproj
 RUNTIME     := win-x64
 
 PUBLISH_DIR := publish/$(RUNTIME)
@@ -62,34 +62,30 @@ PS ?= $(if $(wildcard C:/Program$(sp)Files/PowerShell/7/pwsh.exe),pwsh,powershel
 CONFIG ?= Release
 ARGS   ?=
 BUMP_ARGS    ?=
-UPGRADE_ARGS ?=
 
 # ============================================================
 .DEFAULT_GOAL := help
 
-.PHONY: help build run test publish package upgrade bump-version verify release web deploy-web clean stop-app webui
+.PHONY: help build run test publish package bump-version verify release web deploy-web clean stop-app webui
 
 help:
-	@echo "DevEnv - available commands"
+	@echo "SigxorToolbox - available commands"
 	@echo "$(if $(VER),  current version: $(VER),[warn] VERSION file missing)"
 	@echo ""
-	@echo "  make build        Build webui then DevEnv.sln ($(CONFIG))"
-	@echo "  make run          Run the WinForms host (Debug) against the Vite dev server (npm run dev)"
+	@echo "  make build        Build webui then SigxorToolbox.sln ($(CONFIG))"
+	@echo "  make run          Run the WPF host (Debug) against the Vite dev server (npm run dev)"
 	@echo "  make webui        Build the Vue single-page shell (webui/dist)"
-	@echo "  make test         Run the xunit suite (DevEnv.Tests)"
+	@echo "  make test         Run the xunit suite (SigxorToolbox.Tests)"
 	@echo "  make publish      Build NSIS setup -> $(RELEASE_DIR)/"
 	@echo "  make package      Build NSIS setup -> $(RELEASE_DIR)/"
-	@echo "  make upgrade      Bump patch version (no CHANGELOG), package, then silently install the NSIS setup"
 	@echo "  make bump-version Bump version only (VERSION + csproj + CHANGELOG)"
-	@echo "  make verify       Check VERSION / DevEnv.csproj / CHANGELOG agree"
+	@echo "  make verify       Check VERSION / SigxorToolbox.csproj / CHANGELOG agree"
 	@echo "  make release      verify, then tag v<VER> and push (starts the CI release)"
 	@echo "  make web          Vite dev server for website/ (npm install on first run)"
 	@echo "  make deploy-web   Build and deploy website/ to Cloudflare Pages"
 	@echo "  make clean        Remove project bin/ obj/, legacy root output and publish artifacts"
 	@echo ""
 	@echo "  make package ARGS=-AllAssets   also emit portable zip, component zips and manifests (CI set)"
-	@echo "  make upgrade UPGRADE_ARGS=-DryRun    show what upgrade would do (version not bumped)"
-	@echo "  make upgrade BUMP_ARGS=\"-Part minor\"   choose version bump (default: patch)"
 	@echo "  make bump-version BUMP_ARGS=\"-Note \\\"...\\\"\"   changelog bullet when unreleased is empty"
 	@echo "  CONFIG overrides the build configuration (default: Release)"
 
@@ -120,13 +116,13 @@ webui:
 # Whole solution: host + core + tests. Same entry point CI uses before packing.
 build: STOP_CONFIG := $(CONFIG)
 build: webui stop-app
-	@dotnet build DevEnv.sln -c $(CONFIG) --nologo
+	@dotnet build SigxorToolbox.sln -c $(CONFIG) --nologo
 
-# WinForms host (Vue shell with one WebView2).
+# WPF host (Vue shell with one WebView2).
 # The SPA is served by the Vite dev server (`npm run dev` in webui/, HMR), not
 # by a per-launch webui build: scripts/run-dev.ps1 starts (or reuses) the dev
-# server, points the host at it with DEVENV_WEBUI_URL and runs `dotnet run`
-# (incremental Debug build). The script also sets DEVENV_DEV=1 (development
+# server, points the host at it with SIGXORTOOLBOX_WEBUI_URL and runs `dotnet run`
+# (incremental Debug build). The script also sets SIGXORTOOLBOX_DEV=1 (development
 # mode: the host skips the single-instance mutex so it can run beside an
 # installed release). Pinned to Debug: Release is reserved for `make build` /
 # `make test` / packaging. Only a previous Debug instance is stopped first, so
@@ -139,7 +135,7 @@ run: stop-app
 # over the whole solution) so the host never has to be launched for a
 # service-layer change.
 test:
-	@dotnet test DevEnv.Tests/DevEnv.Tests.csproj -c $(CONFIG) --nologo
+	@dotnet test SigxorToolbox.Tests/SigxorToolbox.Tests.csproj -c $(CONFIG) --nologo
 
 # scripts/publish.ps1 delegates to package-release.ps1 and keeps only the NSIS
 # setup exe in $(RELEASE_DIR); intermediate publish folders live in %TEMP%.
@@ -158,14 +154,6 @@ package: webui
 # Bump VERSION / csproj / CHANGELOG only.
 bump-version:
 	@$(PS) -NoProfile -ExecutionPolicy Bypass -File scripts/bump-version.ps1 $(BUMP_ARGS)
-
-# Bump the patch version (unless UPGRADE_ARGS contains -DryRun), package the
-# release (NSIS setup), then silently install
-# the setup (/S) and start the new version. Rolls back the old exe on failure.
-upgrade:
-	@$(PS) -NoProfile -ExecutionPolicy Bypass -File scripts/bump-version.ps1 -SkipChangelog $(BUMP_ARGS) $(if $(findstring DryRun,$(UPGRADE_ARGS)),-DryRun,)
-	@$(MAKE) package
-	@$(PS) -NoProfile -ExecutionPolicy Bypass -File scripts/upgrade.ps1 -ReleaseDir "$(RELEASE_DIR)" $(UPGRADE_ARGS)
 
 # Three files must agree before a tag is cut; the CI workflow re-checks the
 # same thing and fails the release if they drift.
@@ -200,6 +188,6 @@ deploy-web:
 # publish/ is left alone apart from the two generated subdirs: the icon
 # scripts write publish/_icon_check, which is not ours to delete.
 clean:
-	@rm -rf DevEnv/bin DevEnv/obj DevEnv.Core/bin DevEnv.Core/obj DevEnv.Tests/bin DevEnv.Tests/obj \
-		bin obj "$(PUBLISH_DIR)" "$(RELEASE_DIR)" artifacts RELEASE_NOTES.md DevEnv-*.zip
+	@rm -rf SigxorToolbox/bin SigxorToolbox/obj SigxorToolbox.Core/bin SigxorToolbox.Core/obj SigxorToolbox.Tests/bin SigxorToolbox.Tests/obj \
+		bin obj "$(PUBLISH_DIR)" "$(RELEASE_DIR)" artifacts RELEASE_NOTES.md SigxorToolbox-*.zip
 	@echo "[ok] cleaned build output"

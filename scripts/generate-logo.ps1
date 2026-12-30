@@ -166,7 +166,7 @@ foreach ($variant in @(
 
 # ---- 应用到程序与站点 ----
 if ($Apply) {
-    $appRes = Join-Path $root 'DevEnv\Resources'
+    $appRes = Join-Path $root 'SigxorToolbox\Resources'
     $sitePublic = Join-Path $root 'website\public'
 
     Copy-Item (Join-Path $outDir 'logo-flat.ico') (Join-Path $appRes 'icon.ico') -Force

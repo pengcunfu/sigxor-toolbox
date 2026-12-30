@@ -1,5 +1,5 @@
 /*
- * DevEnv 调色板 → CSS 变量。
+ * SigxorToolbox 调色板 → CSS 变量。
  * 颜色取自 Themes/Palette.Light.xaml / Palette.Dark.xaml 与 Launcher.Light/Dark.xaml，
  * 两套主题的 key 必须一一对应；新增颜色要两边同时加。
  */
@@ -56,7 +56,7 @@
   --font-family: 'Segoe UI Variable Text', 'Segoe UI', 'Microsoft YaHei UI', 'Microsoft YaHei', sans-serif;
   --font-mono: 'Cascadia Code', 'Cascadia Mono', Consolas, 'Microsoft YaHei UI', monospace;
 
-  /* Element Plus：把基础色映射到 DevEnv 调色板 */
+  /* Element Plus：把基础色映射到 SigxorToolbox 调色板 */
   --el-color-primary: var(--accent);
   --el-color-primary-light-3: #5b8def;
   --el-color-primary-light-5: #8bb1f4;

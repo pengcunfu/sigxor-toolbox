@@ -20,7 +20,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
-$project = Join-Path $root 'DevEnv\DevEnv.csproj'
+$project = Join-Path $root 'SigxorToolbox\SigxorToolbox.csproj'
 $versionPath = Join-Path $root 'VERSION'
 
 if (-not (Test-Path $project)) {
@@ -125,7 +125,7 @@ Write-Host "OK: $exe ($sizeMb MB)"
 Write-Host 'Note: target machine must have the matching .NET Desktop Runtime installed.'
 
 if ($Zip) {
-    $zipName = "DevEnv-$semver-$Runtime.zip"
+    $zipName = "SigxorToolbox-$semver-$Runtime.zip"
     $zipPath = Join-Path $root $zipName
     if (Test-Path $zipPath) { Remove-Item $zipPath -Force }
     Compress-Archive -Path (Join-Path $OutputDir '*') -DestinationPath $zipPath

@@ -1,0 +1,68 @@
+using SigxorToolbox.Core.Input;
+using SigxorToolbox.Core.Models;
+
+namespace SigxorToolbox.Core.Services;
+
+/// <summary>主程序设置（对应 data.json 的 Config 段），带强类型读写与副作用派发。</summary>
+public sealed class SettingsService
+{
+    private readonly ConfigStore _store;
+
+    public SettingsService(ConfigStore store) => _store = store;
+
+    public AppConfig GetConfig()
+    {
+        var json = _store.GetConfig();
+        return new AppConfig
+        {
+            SelfStarting = json.Value<bool?>("SelfStarting") == true,
+            BaseEnvPath = json.Value<string>("BaseEnvPath") ?? string.Empty,
+            Language = json.Value<string>("Language") ?? "zh-CN",
+            DarkMode = json.Value<bool?>("DarkMode") == true,
+            ShowWindowHotkey = json.Value<string>("ShowWindowHotkey") ?? "Ctrl+Alt+D",
+        };
+    }
+
+    /// <summary>
+    /// 保存常规页拥有的字段（自启 / 环境目录 / 语言 / 主题）。
+    /// 不写快捷键字段，避免常规页用打开设置时的旧值覆盖「快捷键」页刚保存的值。
+    /// </summary>
+    public OperationResult SaveGeneral(AppConfig config)
+    {
+        var patch = new Newtonsoft.Json.Linq.JObject
+        {
+            ["SelfStarting"] = config.SelfStarting,
+            ["BaseEnvPath"] = config.BaseEnvPath,
+            ["Language"] = config.Language,
+            ["DarkMode"] = config.DarkMode,
+        };
+
+        var saved = _store.SaveConfig(patch);
+        if (saved["SelfStarting"] is not null)
+            AutostartHelper.Set(saved.Value<bool?>("SelfStarting") == true);
+
+        return OperationResult.Success("已保存");
+    }
+
+    /// <summary>保存全局快捷键，并通知宿主重新注册热键。</summary>
+    public OperationResult SaveHotkeys(string showWindowHotkey)
+    {
+        var errors = HotkeyValidator.ValidateBindings(
+        [
+            ("显示主窗口", showWindowHotkey),
+        ]);
+        if (errors.Count > 0)
+            return OperationResult.Fail(errors[0].Message);
+
+        HotkeyParser.TryParse(showWindowHotkey, out HotkeyGesture show);
+
+        var patch = new Newtonsoft.Json.Linq.JObject
+        {
+            ["ShowWindowHotkey"] = HotkeyParser.FormatCanonical(show),
+        };
+
+        _store.SaveConfig(patch);
+        HostCallbacks.OnGlobalHotkeysChanged?.Invoke();
+        return OperationResult.Success("已保存");
+    }
+}

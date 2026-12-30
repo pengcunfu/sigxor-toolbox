@@ -1,0 +1,71 @@
+namespace SigxorToolbox.Host.Infrastructure;
+
+/// <summary>
+/// 顶部工具菜单的分组定义：顶部菜单按分组渲染一级菜单（实用工具 / 系统工具），
+/// 「实用工具」内含文本编码、文件图像、监控与系统维护分类，分类作为二级子菜单。
+/// </summary>
+/// <param name="Id">路由与前端 data-testid 使用的分组 id。</param>
+/// <param name="Title">页签与菜单标题。</param>
+/// <param name="ShowInMenu">顶栏是否显示该分组的入口。</param>
+/// <param name="Items">分组内的工具定义。</param>
+public sealed record ToolGroupDefinition(
+    string Id,
+    string Title,
+    bool ShowInMenu,
+    IReadOnlyList<(string Key, string Name, string Category, string Description, string Glyph, string Color)> Items);
+
+/// <summary>
+/// 系统工具与实用工具的只读目录。
+/// SPA 的顶部菜单、占位页和启动页路由都从这里取数据，不再依赖旧启动器 ViewModel。
+/// </summary>
+public static class ToolCatalog
+{
+    /// <summary>「实用工具」一级菜单：文本编码、文件图像、监控、系统维护。</summary>
+    public static IReadOnlyList<(string Key, string Name, string Category, string Description, string Glyph, string Color)>
+        UtilityDefinitions { get; } =
+    [
+        ("file-tools", "文件解锁与粉碎", "文件与图像", "解除占用与安全粉碎", "", "#0369A1"),
+        ("network", "网络监控", "监控", "按进程查看连接与速率", "", "#2563EB"),
+        ("processes", "进程监控", "监控", "CPU / 内存与结束进程", "", "#7C3AED"),
+        ("services", "服务监控", "监控", "Windows 服务启停与启动类型", "", "#0891B2"),
+        ("ports", "端口管理", "监控", "查看占用并结束进程", "", "#0369A1"),
+        ("speed", "网络测速", "监控", "延迟、下载与上传测速", "", "#CA8A04"),
+        ("hosts", "Hosts 文件编辑器", "系统维护", "编辑系统 hosts 解析记录", "", "#DC2626"),
+        ("disk-cleaner", "C 盘清理", "系统维护", "清理临时文件与系统缓存", "", "#65A30D"),
+        ("startup", "启动项管理", "系统维护", "查看与管理开机启动项", "", "#CA8A04"),
+        ("context-menu", "右键菜单管理", "系统维护", "自定义资源管理器右键菜单", "", "#6B7280"),
+        ("net-repair", "断网修复", "系统维护", "诊断并修复常见断网问题", "", "#B91C1C"),
+        ("wifi-password", "WiFi 密码查看器", "系统维护", "查看本机已保存的 WiFi 密码", "", "#0369A1"),
+        ("sysinfo", "系统信息", "系统维护", "查看硬件与系统快照", "", "#0F766E"),
+    ];
+
+    /// <summary>
+    /// 顶部菜单的分组顺序。「实用工具」作为一级菜单（包含原系统维护分类），
+    /// 真正的 Windows 系统工具由 bridge 追加为第二个一级菜单。
+    /// </summary>
+    public static IReadOnlyList<ToolGroupDefinition> Groups { get; } =
+    [
+        new("utility", "实用工具", true, UtilityDefinitions),
+    ];
+
+    /// <summary>已注册的工具 id 与标题，供 bridge 判定 action 与计数。</summary>
+    public static IReadOnlyList<(string Id, string Title)> Tools { get; } =
+    [
+        ("network", "网络监控"),
+        ("processes", "进程监控"),
+        ("services", "服务监控"),
+        ("ports", "端口管理"),
+        ("speed", "网络测速"),
+        ("net-repair", "断网修复"),
+        ("hosts", "Hosts 文件编辑器"),
+        ("file-tools", "文件解锁与粉碎"),
+        ("disk-cleaner", "C 盘清理"),
+        ("startup", "启动项管理"),
+        ("context-menu", "右键菜单管理"),
+        ("sysinfo", "系统信息"),
+        ("wifi-password", "WiFi 密码查看器"),
+    ];
+
+    public static bool IsTool(string id) =>
+        Tools.Any(tool => string.Equals(tool.Id, id, StringComparison.OrdinalIgnoreCase));
+}

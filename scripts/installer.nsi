@@ -1,7 +1,8 @@
-﻿; DevEnv installer (NSIS 3, Unicode).
+﻿; SigxorToolbox installer (NSIS 3, Unicode).
 ;
-; Per-user install to %LOCALAPPDATA%\Programs\DevEnv so the built-in updater can
-; replace files without elevation. User data stays in Documents\FNSoftware.
+; Per-user install to %LOCALAPPDATA%\Programs\SigxorToolbox so the built-in updater can
+; replace files without elevation. User data stays in Documents\FNSoftware\SigxorToolbox
+; (legacy Documents\FNSoftware\SigxorDevEnv, DevEnv and DevBox are read-only imported and kept intact).
 ;
 ; Build with:
 ;   makensis /DAPP_VERSION=1.3.0 /DSOURCE_EXE=... /DOUTFILE=... installer.nsi
@@ -23,7 +24,7 @@ ManifestSupportedOS Win10
     !error "OUTFILE is required"
 !endif
 !ifndef APP_EXE
-    !define APP_EXE "DevEnv.exe"
+    !define APP_EXE "SigxorToolbox.exe"
 !endif
 !ifndef LICENSE_FILE
     !define LICENSE_FILE "..\LICENSE"
@@ -32,17 +33,37 @@ ManifestSupportedOS Win10
     !define NOTICE_FILE "..\NOTICE"
 !endif
 !ifndef ICON_FILE
-    !define ICON_FILE "..\DevEnv\Resources\icon.ico"
+    !define ICON_FILE "..\SigxorToolbox\Resources\icon.ico"
 !endif
 
-!define PRODUCT_NAME "燧岚工具箱"
+!define APP_NAME "SigxorToolbox"
+!define APP_DISPLAY_NAME "燧岚工具箱"
+
+; 旧标识 / 旧显示名 / 旧英文别名（仅用于安装与卸载清理，BRAND-05、BRAND-08）
+!define APP_LEGACY_NAME "SigxorDevEnv"
+!define APP_LEGACY_NAME_2 "DevEnv"
+!define APP_LEGACY_ALIAS "Sigxor Dev Env"
+!define APP_LEGACY_DISPLAY_NAME "燧岚开发盒子"
+!define APP_LEGACY_EXE "SigxorDevEnv.exe"
+!define APP_LEGACY_EXE_2 "DevEnv.exe"
+!define APP_LEGACY_EXE_3 "燧岚开发盒子.exe"
+
+!define UNINST_EXE "Uninstall.exe"
 !define PRODUCT_PUBLISHER "燧岚"
 !define PRODUCT_WEB_SITE "https://devenv.cn/"
-!define PRODUCT_UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\DevEnv"
+!define PRODUCT_UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_NAME}"
+!define LEGACY_UNINST_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_LEGACY_NAME}"
+!define LEGACY_UNINST_KEY_2 "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_LEGACY_NAME_2}"
+!define LEGACY_UNINST_KEY_3 "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_LEGACY_DISPLAY_NAME}"
+!define RUN_KEY "Software\Microsoft\Windows\CurrentVersion\Run"
+!define LEGACY_INSTALL_DIR "$LOCALAPPDATA\Programs\${APP_LEGACY_NAME}"
+!define LEGACY_INSTALL_DIR_2 "$LOCALAPPDATA\Programs\${APP_LEGACY_NAME_2}"
+!define LEGACY_INSTALL_DIR_3 "$LOCALAPPDATA\Programs\${APP_LEGACY_DISPLAY_NAME}"
+!define SHORTCUT_DESC "${APP_NAME} 燧岚工具箱：开发环境管理与系统维护工具箱"
 
-Name "${PRODUCT_NAME} ${APP_VERSION}"
+Name "${APP_DISPLAY_NAME} ${APP_VERSION}"
 OutFile "${OUTFILE}"
-InstallDir "$LOCALAPPDATA\Programs\DevEnv"
+InstallDir "$LOCALAPPDATA\Programs\${APP_NAME}"
 InstallDirRegKey HKCU "${PRODUCT_UNINST_KEY}" "InstallLocation"
 RequestExecutionLevel user
 SetCompressor /SOLID lzma
@@ -50,8 +71,8 @@ SetCompressorDictSize 64
 BrandingText "${PRODUCT_PUBLISHER}"
 
 VIProductVersion "${APP_VERSION}.0"
-VIAddVersionKey /LANG=2052 "ProductName" "${PRODUCT_NAME}"
-VIAddVersionKey /LANG=2052 "FileDescription" "${PRODUCT_NAME} 安装程序"
+VIAddVersionKey /LANG=2052 "ProductName" "${APP_NAME}"
+VIAddVersionKey /LANG=2052 "FileDescription" "${APP_DISPLAY_NAME} 安装程序"
 VIAddVersionKey /LANG=2052 "FileVersion" "${APP_VERSION}"
 VIAddVersionKey /LANG=2052 "ProductVersion" "${APP_VERSION}"
 VIAddVersionKey /LANG=2052 "CompanyName" "${PRODUCT_PUBLISHER}"
@@ -61,7 +82,7 @@ VIAddVersionKey /LANG=2052 "LegalCopyright" "© 2026 pengcunfu <contact@fireneb.
 !define MUI_ICON "${ICON_FILE}"
 !define MUI_UNICON "${ICON_FILE}"
 !define MUI_FINISHPAGE_RUN "$INSTDIR\${APP_EXE}"
-!define MUI_FINISHPAGE_RUN_TEXT "运行 ${PRODUCT_NAME}"
+!define MUI_FINISHPAGE_RUN_TEXT "运行 ${APP_DISPLAY_NAME}"
 !define MUI_LICENSEPAGE_TEXT_TOP "请阅读以下许可协议。"
 
 !insertmacro MUI_PAGE_WELCOME
@@ -75,8 +96,45 @@ VIAddVersionKey /LANG=2052 "LegalCopyright" "© 2026 pengcunfu <contact@fireneb.
 !insertmacro MUI_UNPAGE_INSTFILES
 !insertmacro MUI_LANGUAGE "SimpChinese"
 
+; 清理某个开始菜单目录中本程序创建过的快捷方式（当前与历史标识 / 英文别名 / 旧显示名 / 卸载入口），
+; 目录内的其他用户快捷方式保留（RMDir 只在目录为空时删除目录）。
+!macro CleanStartMenuFolder FOLDER
+    Delete "$SMPROGRAMS\${FOLDER}\${APP_DISPLAY_NAME}.lnk"
+    Delete "$SMPROGRAMS\${FOLDER}\${APP_NAME}.lnk"
+    Delete "$SMPROGRAMS\${FOLDER}\${APP_LEGACY_NAME}.lnk"
+    Delete "$SMPROGRAMS\${FOLDER}\${APP_LEGACY_NAME_2}.lnk"
+    Delete "$SMPROGRAMS\${FOLDER}\${APP_LEGACY_ALIAS}.lnk"
+    Delete "$SMPROGRAMS\${FOLDER}\${APP_LEGACY_DISPLAY_NAME}.lnk"
+    Delete "$SMPROGRAMS\${FOLDER}\卸载.lnk"
+    Delete "$SMPROGRAMS\${FOLDER}\卸载 ${APP_DISPLAY_NAME}.lnk"
+    Delete "$SMPROGRAMS\${FOLDER}\卸载 ${APP_LEGACY_DISPLAY_NAME}.lnk"
+    RMDir "$SMPROGRAMS\${FOLDER}"
+!macroend
+
+; 清理历史桌面快捷方式（当前与历史标识 / 英文别名 / 旧显示名）。
+!macro CleanDesktopShortcuts
+    Delete "$DESKTOP\${APP_DISPLAY_NAME}.lnk"
+    Delete "$DESKTOP\${APP_NAME}.lnk"
+    Delete "$DESKTOP\${APP_LEGACY_NAME}.lnk"
+    Delete "$DESKTOP\${APP_LEGACY_NAME_2}.lnk"
+    Delete "$DESKTOP\${APP_LEGACY_ALIAS}.lnk"
+    Delete "$DESKTOP\${APP_LEGACY_DISPLAY_NAME}.lnk"
+!macroend
+
+; 清理旧安装目录（旧标识 SigxorDevEnv、更早 DevEnv 与旧显示名目录）：先删文件再 RMDir。
+!macro CleanLegacyInstallDir DIR EXE
+    Delete "${DIR}\${EXE}.bak"
+    Delete "${DIR}\${EXE}.rollback"
+    Delete "${DIR}\.update_ok"
+    Delete "${DIR}\${EXE}"
+    Delete "${DIR}\NOTICE"
+    Delete "${DIR}\LICENSE"
+    Delete "${DIR}\${UNINST_EXE}"
+    RMDir "${DIR}"
+!macroend
+
 ; ---------------------------------------------------------------------------
-; Init: verify 64-bit Windows, stop a running instance, check .NET runtime.
+; Init: verify 64-bit Windows, check .NET runtime and WebView2 Runtime.
 ; ---------------------------------------------------------------------------
 Function .onInit
     SetRegView 64
@@ -132,16 +190,23 @@ Section "主程序" SecMain
     SectionIn RO
     SetShellVarContext current
 
-    ; Close the running app (gracefully first, then force) only when installation
-    ; actually begins, so opening the installer never kills a running instance.
+    ; Close running instances (new and legacy names) only when installation begins.
     nsExec::ExecToLog 'taskkill /IM "${APP_EXE}" /T'
     Pop $0
-    nsExec::ExecToLog 'taskkill /IM "燧岚开发盒子.exe" /T'
+    nsExec::ExecToLog 'taskkill /IM "${APP_LEGACY_EXE}" /T'
+    Pop $0
+    nsExec::ExecToLog 'taskkill /IM "${APP_LEGACY_EXE_2}" /T'
+    Pop $0
+    nsExec::ExecToLog 'taskkill /IM "${APP_LEGACY_EXE_3}" /T'
     Pop $0
     Sleep 1200
     nsExec::ExecToLog 'taskkill /IM "${APP_EXE}" /F /T'
     Pop $0
-    nsExec::ExecToLog 'taskkill /IM "燧岚开发盒子.exe" /F /T'
+    nsExec::ExecToLog 'taskkill /IM "${APP_LEGACY_EXE}" /F /T'
+    Pop $0
+    nsExec::ExecToLog 'taskkill /IM "${APP_LEGACY_EXE_2}" /F /T'
+    Pop $0
+    nsExec::ExecToLog 'taskkill /IM "${APP_LEGACY_EXE_3}" /F /T'
     Pop $0
     Sleep 300
 
@@ -152,56 +217,66 @@ Section "主程序" SecMain
     File "/oname=NOTICE" "${NOTICE_FILE}"
     File "/oname=LICENSE" "${LICENSE_FILE}"
 
-    ; 升级时移除旧文件名的程序文件，避免同目录留下两个可执行文件。
-    Delete "$INSTDIR\燧岚开发盒子.exe"
+    ; 移除旧文件名的程序文件，避免同目录留下两个可执行文件。
+    Delete "$INSTDIR\${APP_LEGACY_EXE}"
+    Delete "$INSTDIR\${APP_LEGACY_EXE_2}"
+    Delete "$INSTDIR\${APP_LEGACY_EXE_3}"
     Delete "$INSTDIR\燧岚开发盒子.dll"
+    Delete "$INSTDIR\${APP_LEGACY_EXE}.bak"
+    Delete "$INSTDIR\${APP_LEGACY_EXE}.rollback"
 
-    WriteUninstaller "$INSTDIR\Uninstall.exe"
+    WriteUninstaller "$INSTDIR\${UNINST_EXE}"
 
-    ; 开始菜单保留「燧岚工具箱」与「DevEnv」两个入口，按任一名称搜索都能命中。
-    CreateDirectory "$SMPROGRAMS\燧岚工具箱"
-    CreateShortCut "$SMPROGRAMS\燧岚工具箱\燧岚工具箱.lnk" "$INSTDIR\${APP_EXE}" "" "$INSTDIR\${APP_EXE}" 0
-    CreateShortCut "$SMPROGRAMS\燧岚工具箱\DevEnv.lnk" "$INSTDIR\${APP_EXE}" "" "$INSTDIR\${APP_EXE}" 0
-    CreateShortCut "$SMPROGRAMS\燧岚工具箱\卸载.lnk" "$INSTDIR\Uninstall.exe"
+    ; 清理旧标识（SigxorDevEnv / DevEnv）、旧英文别名（Sigxor Dev Env）与旧显示名遗留的
+    ; 开始菜单目录与快捷方式（BRAND-05、BRAND-08）。只删除我们创建的快捷方式。
+    !insertmacro CleanStartMenuFolder "${APP_NAME}"
+    !insertmacro CleanStartMenuFolder "${APP_LEGACY_NAME}"
+    !insertmacro CleanStartMenuFolder "${APP_LEGACY_NAME_2}"
+    !insertmacro CleanStartMenuFolder "${APP_LEGACY_DISPLAY_NAME}"
+    !insertmacro CleanStartMenuFolder "${APP_DISPLAY_NAME}"
 
-    ; 旧显示名的托管目录：只移除我们创建的三项，目录里用户自己的快捷方式保留。
-    Delete "$SMPROGRAMS\燧岚开发盒子\燧岚开发盒子.lnk"
-    Delete "$SMPROGRAMS\燧岚开发盒子\DevEnv.lnk"
-    Delete "$SMPROGRAMS\燧岚开发盒子\卸载.lnk"
-    RMDir "$SMPROGRAMS\燧岚开发盒子"
-    Delete "$DESKTOP\燧岚开发盒子.lnk"
+    ; 历史桌面快捷方式（含旧显示名、旧别名与旧标识）统一清理
+    !insertmacro CleanDesktopShortcuts
 
-    ; 旧版把程序入口放在 Programs\DevEnv：只移除我们创建的项，
-    ; 该目录里用户自己的其它快捷方式保持不动。
-    Delete "$SMPROGRAMS\DevEnv\燧岚开发盒子.lnk"
-    Delete "$SMPROGRAMS\DevEnv\燧岚工具箱.lnk"
-    Delete "$SMPROGRAMS\DevEnv\卸载.lnk"
-    ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "燧岚开发盒子"
-    ${If} $0 != ""
-        WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "DevEnv" '"$INSTDIR\${APP_EXE}"'
-    ${EndIf}
-    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "燧岚开发盒子"
+    ; 清理旧安装目录（旧标识 SigxorDevEnv、更早 DevEnv 与旧显示名目录）
+    !insertmacro CleanLegacyInstallDir "${LEGACY_INSTALL_DIR}" "${APP_LEGACY_EXE}"
+    !insertmacro CleanLegacyInstallDir "${LEGACY_INSTALL_DIR_2}" "${APP_LEGACY_EXE_2}"
+    !insertmacro CleanLegacyInstallDir "${LEGACY_INSTALL_DIR_3}" "${APP_LEGACY_EXE_3}"
 
-    WriteRegStr HKCU "${PRODUCT_UNINST_KEY}" "DisplayName" "${PRODUCT_NAME}"
+    ; 清理旧 Run 值与旧卸载注册表键
+    DeleteRegValue HKCU "${RUN_KEY}" "${APP_LEGACY_NAME}"
+    DeleteRegValue HKCU "${RUN_KEY}" "${APP_LEGACY_NAME_2}"
+    DeleteRegValue HKCU "${RUN_KEY}" "${APP_LEGACY_DISPLAY_NAME}"
+    DeleteRegKey HKCU "${LEGACY_UNINST_KEY}"
+    DeleteRegKey HKCU "${LEGACY_UNINST_KEY_2}"
+    DeleteRegKey HKCU "${LEGACY_UNINST_KEY_3}"
+
+    ; 开始菜单目录统一为无空格的 SigxorToolbox；目录内只创建「燧岚工具箱.lnk」一个启动快捷方式
+    ; （BRAND-05，英文搜索别名已废弃）。不创建卸载快捷方式，卸载走 Windows「设置 > 应用」。
+    CreateDirectory "$SMPROGRAMS\${APP_NAME}"
+    CreateShortCut "$SMPROGRAMS\${APP_NAME}\${APP_DISPLAY_NAME}.lnk" "$INSTDIR\${APP_EXE}" "" "$INSTDIR\${APP_EXE}" 0 SW_SHOWNORMAL "" "${SHORTCUT_DESC}"
+
+    WriteRegStr HKCU "${PRODUCT_UNINST_KEY}" "DisplayName" "${APP_DISPLAY_NAME}"
     WriteRegStr HKCU "${PRODUCT_UNINST_KEY}" "DisplayVersion" "${APP_VERSION}"
     WriteRegStr HKCU "${PRODUCT_UNINST_KEY}" "Publisher" "${PRODUCT_PUBLISHER}"
     WriteRegStr HKCU "${PRODUCT_UNINST_KEY}" "URLInfoAbout" "${PRODUCT_WEB_SITE}"
     WriteRegStr HKCU "${PRODUCT_UNINST_KEY}" "InstallLocation" "$INSTDIR"
     WriteRegStr HKCU "${PRODUCT_UNINST_KEY}" "DisplayIcon" "$INSTDIR\${APP_EXE}"
-    WriteRegStr HKCU "${PRODUCT_UNINST_KEY}" "UninstallString" "$INSTDIR\Uninstall.exe"
-    WriteRegStr HKCU "${PRODUCT_UNINST_KEY}" "QuietUninstallString" "$INSTDIR\Uninstall.exe /S"
+    WriteRegStr HKCU "${PRODUCT_UNINST_KEY}" "UninstallString" '"$INSTDIR\${UNINST_EXE}"'
+    WriteRegStr HKCU "${PRODUCT_UNINST_KEY}" "QuietUninstallString" '"$INSTDIR\${UNINST_EXE}" /S'
     WriteRegDWORD HKCU "${PRODUCT_UNINST_KEY}" "NoModify" 1
     WriteRegDWORD HKCU "${PRODUCT_UNINST_KEY}" "NoRepair" 1
 SectionEnd
 
+; /o：桌面快捷方式为可选组件，默认不勾选，安装器不得默认在桌面创建快捷方式（BRAND-05）
 Section /o "创建桌面快捷方式" SecDesktop
     SetShellVarContext current
-    CreateShortCut "$DESKTOP\燧岚工具箱.lnk" "$INSTDIR\${APP_EXE}" "" "$INSTDIR\${APP_EXE}" 0
+    CreateShortCut "$DESKTOP\${APP_DISPLAY_NAME}.lnk" "$INSTDIR\${APP_EXE}" "" "$INSTDIR\${APP_EXE}" 0 SW_SHOWNORMAL "" "${SHORTCUT_DESC}"
 SectionEnd
 
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
-    !insertmacro MUI_DESCRIPTION_TEXT ${SecMain} "${PRODUCT_NAME} 主程序与卸载程序。"
-    !insertmacro MUI_DESCRIPTION_TEXT ${SecDesktop} "在桌面上创建 ${PRODUCT_NAME} 快捷方式。"
+    !insertmacro MUI_DESCRIPTION_TEXT ${SecMain} "${APP_DISPLAY_NAME} 主程序、开始菜单快捷方式与卸载程序。"
+    !insertmacro MUI_DESCRIPTION_TEXT ${SecDesktop} "在桌面创建 ${APP_DISPLAY_NAME} 快捷方式。"
 !insertmacro MUI_FUNCTION_DESCRIPTION_END
 
 ; ---------------------------------------------------------------------------
@@ -213,46 +288,64 @@ Section "Uninstall"
 
     nsExec::ExecToLog 'taskkill /IM "${APP_EXE}" /T'
     Pop $0
-    nsExec::ExecToLog 'taskkill /IM "燧岚开发盒子.exe" /T'
+    nsExec::ExecToLog 'taskkill /IM "${APP_LEGACY_EXE}" /T'
+    Pop $0
+    nsExec::ExecToLog 'taskkill /IM "${APP_LEGACY_EXE_2}" /T'
+    Pop $0
+    nsExec::ExecToLog 'taskkill /IM "${APP_LEGACY_EXE_3}" /T'
     Pop $0
     Sleep 800
     nsExec::ExecToLog 'taskkill /IM "${APP_EXE}" /F /T'
     Pop $0
-    nsExec::ExecToLog 'taskkill /IM "燧岚开发盒子.exe" /F /T'
+    nsExec::ExecToLog 'taskkill /IM "${APP_LEGACY_EXE}" /F /T'
+    Pop $0
+    nsExec::ExecToLog 'taskkill /IM "${APP_LEGACY_EXE_2}" /F /T'
+    Pop $0
+    nsExec::ExecToLog 'taskkill /IM "${APP_LEGACY_EXE_3}" /F /T'
     Pop $0
     Sleep 300
 
-    Delete "$DESKTOP\燧岚工具箱.lnk"
-    Delete "$DESKTOP\燧岚开发盒子.lnk"
-    Delete "$DESKTOP\DevEnv.lnk"
-    Delete "$SMPROGRAMS\燧岚工具箱\燧岚工具箱.lnk"
-    Delete "$SMPROGRAMS\燧岚工具箱\DevEnv.lnk"
-    Delete "$SMPROGRAMS\燧岚工具箱\卸载.lnk"
-    RMDir "$SMPROGRAMS\燧岚工具箱"
-    Delete "$SMPROGRAMS\燧岚开发盒子\燧岚开发盒子.lnk"
-    Delete "$SMPROGRAMS\燧岚开发盒子\DevEnv.lnk"
-    Delete "$SMPROGRAMS\燧岚开发盒子\卸载.lnk"
-    RMDir "$SMPROGRAMS\燧岚开发盒子"
-    Delete "$SMPROGRAMS\DevEnv\燧岚开发盒子.lnk"
-    Delete "$SMPROGRAMS\DevEnv\燧岚工具箱.lnk"
-    Delete "$SMPROGRAMS\DevEnv\DevEnv.lnk"
-    Delete "$SMPROGRAMS\DevEnv\卸载.lnk"
+    !insertmacro CleanDesktopShortcuts
 
+    ; 当前与旧标识 / 旧别名 / 旧显示名的开始菜单目录与快捷方式
+    !insertmacro CleanStartMenuFolder "${APP_NAME}"
+    !insertmacro CleanStartMenuFolder "${APP_LEGACY_NAME}"
+    !insertmacro CleanStartMenuFolder "${APP_LEGACY_NAME_2}"
+    !insertmacro CleanStartMenuFolder "${APP_LEGACY_DISPLAY_NAME}"
+    !insertmacro CleanStartMenuFolder "${APP_DISPLAY_NAME}"
+
+    Delete "$INSTDIR\${APP_EXE}.bak"
+    Delete "$INSTDIR\${APP_EXE}.rollback"
+    Delete "$INSTDIR\.update_ok"
     Delete "$INSTDIR\${APP_EXE}"
-    Delete "$INSTDIR\燧岚开发盒子.exe"
+    Delete "$INSTDIR\${APP_LEGACY_EXE}"
+    Delete "$INSTDIR\${APP_LEGACY_EXE_2}"
+    Delete "$INSTDIR\${APP_LEGACY_EXE_3}"
     Delete "$INSTDIR\燧岚开发盒子.dll"
     Delete "$INSTDIR\NOTICE"
     Delete "$INSTDIR\LICENSE"
-    Delete "$INSTDIR\Uninstall.exe"
+    Delete "$INSTDIR\${UNINST_EXE}"
     RMDir "$INSTDIR"
 
-    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "DevEnv"
-    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "燧岚开发盒子"
-    DeleteRegKey HKCU "${PRODUCT_UNINST_KEY}"
+    ; 旧安装目录清理
+    !insertmacro CleanLegacyInstallDir "${LEGACY_INSTALL_DIR}" "${APP_LEGACY_EXE}"
+    !insertmacro CleanLegacyInstallDir "${LEGACY_INSTALL_DIR_2}" "${APP_LEGACY_EXE_2}"
+    !insertmacro CleanLegacyInstallDir "${LEGACY_INSTALL_DIR_3}" "${APP_LEGACY_EXE_3}"
 
+    DeleteRegValue HKCU "${RUN_KEY}" "${APP_NAME}"
+    DeleteRegValue HKCU "${RUN_KEY}" "${APP_LEGACY_NAME}"
+    DeleteRegValue HKCU "${RUN_KEY}" "${APP_LEGACY_NAME_2}"
+    DeleteRegValue HKCU "${RUN_KEY}" "${APP_LEGACY_DISPLAY_NAME}"
+    DeleteRegKey HKCU "${PRODUCT_UNINST_KEY}"
+    DeleteRegKey HKCU "${LEGACY_UNINST_KEY}"
+    DeleteRegKey HKCU "${LEGACY_UNINST_KEY_2}"
+    DeleteRegKey HKCU "${LEGACY_UNINST_KEY_3}"
+
+    ; 卸载保留用户数据（含旧数据目录 文档\FNSoftware\SigxorDevEnv、DevEnv、DevBox 与 SigXor，
+    ; 外部项目仍会读取），只有用户明确确认时才删除当前数据目录 文档\FNSoftware\SigxorToolbox。
     MessageBox MB_YESNO|MB_ICONQUESTION \
-        "是否同时删除用户配置与数据？$\r$\n$\r$\n包括 文档\FNSoftware\DevEnv 与本地缓存。$\r$\n选择「否」将保留这些数据，重新安装后可继续使用。" \
-        /SD IDNO IDNO +4
-    RMDir /r "$DOCUMENTS\FNSoftware\DevEnv"
-    RMDir /r "$LOCALAPPDATA\DevEnv"
+        "是否同时删除用户配置与数据？$\r$\n$\r$\n包括 文档\FNSoftware\SigxorToolbox 与本地缓存。$\r$\n选择「否」将保留这些数据，重新安装后可继续使用。" \
+        /SD IDNO IDNO KeepData
+    RMDir /r "$DOCUMENTS\FNSoftware\${APP_NAME}"
+    KeepData:
 SectionEnd

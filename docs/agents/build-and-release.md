@@ -6,24 +6,23 @@
 ## 常用命令
 
 ```bash
-make build                        # 构建全部（Release，= dotnet build DevEnv.sln -c Release）；产物在各项目的 bin/Release
+make build                        # 构建全部（Release，= dotnet build SigxorToolbox.sln -c Release）；产物在各项目的 bin/Release
 make webui                        # 构建 Vue 单页壳（首次 npm install，之后 npm run build）
 make run                          # Debug 增量编译并启动主程序，界面走 Vite 开发服务器（npm run dev，热更新，不每次构建 webui）
-make test                         # 跑单元测试（DevEnv.Tests，xunit，Release）
+make test                         # 跑单元测试（SigxorToolbox.Tests，xunit，Release）
 make verify                       # 校验 VERSION / csproj / CHANGELOG 三处一致
 make publish                      # 构建 NSIS 安装程序 → publish/release/（只保留 setup.exe）
 make package                      # 同上；CI 用 -AllAssets 才额外生成便携 zip / 组件 zip / 清单
-make upgrade                      # 递增补丁版本（不写 CHANGELOG）、打包并静默安装 NSIS 安装程序（更新本机生产版）
 make bump-version                 # 只递增版本号并同步 VERSION / csproj / CHANGELOG
 make web                          # 官网 / 文档站本地预览（vite dev server）
 make deploy-web                   # 官网 / 文档站构建并部署到 Cloudflare Pages（仅本机执行，不走 CI）
 ```
 
-调试主程序时可用环境变量直接启动到指定页：`DEVENV_START_PAGE=lava make run`（`devenv` / `lava` 显示主窗口对应工作区，`network` / `processes` / `services` / `ports` / `speed` / `net-repair` 等进入对应工具路由，`settings` / `about` 进入对应页面）。
+调试主程序时可用环境变量直接启动到指定页：`SIGXORTOOLBOX_START_PAGE=lava make run`（`devenv` / `lava` 显示主窗口对应工作区，`network` / `processes` / `services` / `ports` / `speed` / `net-repair` 等进入对应工具路由，`settings` / `about` 进入对应页面）。
 
-**开发模式**：`make run` 会设置 `DEVENV_DEV=1`（Debug 构建也默认视为开发模式，`DevEnv/Infrastructure/DevMode.cs`）。开发模式不参与单实例互斥，可与已安装的正式版同时运行，二次启动不会唤醒正式版。全局热键由 `DevMode.ShouldRegisterHotkeys()` 判断：没有正式实例在运行时照常注册（`RegisterHotKey` 可用，单独调试不会被禁用）；检测到正式实例持有单实例互斥锁时才跳过注册，避免和正式版同时响应快捷键，此时正式版的快捷键照常可用。快捷键录制与探针的临时钩子不受影响。
+**开发模式**：`make run` 会设置 `SIGXORTOOLBOX_DEV=1`（Debug 构建也默认视为开发模式，`SigxorToolbox/Infrastructure/DevMode.cs`）。开发模式不参与单实例互斥，可与已安装的正式版同时运行，二次启动不会唤醒正式版。全局热键由 `DevMode.ShouldRegisterHotkeys()` 判断：没有正式实例在运行时照常注册（`RegisterHotKey` 可用，单独调试不会被禁用）；检测到正式实例持有单实例互斥锁时才跳过注册，避免和正式版同时响应快捷键，此时正式版的快捷键照常可用。快捷键录制与探针的临时钩子不受影响。
 
-**改完代码直接 `make run`，不需要先单独 `make build`**：`make run` 先执行 `scripts/stop-app.ps1` 停掉正在运行的 Debug 实例，再由 `scripts/run-dev.ps1` 启动（或复用已运行的）Vite 开发服务器（`webui/` 下 `npm run dev`，默认端口 47821，通过 `DEVENV_WEBUI_URL` 告诉宿主加载开发服务器），最后以 Debug 增量编译并启动主程序。前端改动由 Vite 热更新，不再每次启动都构建 `webui/dist`；设置 `DEVENV_WEBUI_URL` 时宿主跳过嵌入资源映射，也不要求先构建 `webui`。脚本在宿主退出时停止本次启动的 Vite 进程；若已在其他终端手动运行 `npm run dev`，会直接复用该服务器。`run-dev.ps1` 启动的 Vite 会在 `%TEMP%\devenv-vite\vite-owner-<端口>.txt` 记录归属进程，再次执行 `make run` 时会重启上一个 `run-dev.ps1` 启动的服务器（而不是复用，因为它会在旧宿主退出时被停掉），手动启动的服务器不受影响。`make build` 固定写入 Release 输出并构建整个解决方案（含测试工程），`make test` 跑单元测试；发布前的 Release 全量编译检查与测试仍用这两个目标，日常开发调试用 `make run` 即可。`stop-app.ps1 -Configuration <Debug|Release>` 只停该配置输出目录（`bin\<Configuration>\`）下的 `DevEnv.exe`（含托盘实例），所以 Debug 与 Release 两个实例可同时运行、互不锁目录；不带 `-Configuration` 时停掉全部实例；脚本以 `--updater` 开头的更新器助手进程会跳过。
+**改完代码直接 `make run`，不需要先单独 `make build`**：`make run` 先执行 `scripts/stop-app.ps1` 停掉正在运行的 Debug 实例，再由 `scripts/run-dev.ps1` 启动（或复用已运行的）Vite 开发服务器（`webui/` 下 `npm run dev`，默认端口 47821，通过 `SIGXORTOOLBOX_WEBUI_URL` 告诉宿主加载开发服务器），最后以 Debug 增量编译并启动主程序。前端改动由 Vite 热更新，不再每次启动都构建 `webui/dist`；设置 `SIGXORTOOLBOX_WEBUI_URL` 时宿主跳过嵌入资源映射，也不要求先构建 `webui`。脚本在宿主退出时停止本次启动的 Vite 进程；若已在其他终端手动运行 `npm run dev`，会直接复用该服务器。`run-dev.ps1` 启动的 Vite 会在 `%TEMP%\devenv-vite\vite-owner-<端口>.txt` 记录归属进程，再次执行 `make run` 时会重启上一个 `run-dev.ps1` 启动的服务器（而不是复用，因为它会在旧宿主退出时被停掉），手动启动的服务器不受影响。`make build` 固定写入 Release 输出并构建整个解决方案（含测试工程），`make test` 跑单元测试；发布前的 Release 全量编译检查与测试仍用这两个目标，日常开发调试用 `make run` 即可。`stop-app.ps1 -Configuration <Debug|Release>` 只停该配置输出目录（`bin\<Configuration>\`）下的 `SigxorToolbox.exe`（含托盘实例），所以 Debug 与 Release 两个实例可同时运行、互不锁目录；不带 `-Configuration` 时停掉全部实例；脚本以 `--updater` 开头的更新器助手进程会跳过。
 
 ## Makefile
 
@@ -40,20 +39,20 @@ LC_ALL=C grep -c '[^ -~\t]' Makefile
 版本号有三处单一事实来源，必须同改：
 
 - `VERSION`
-- `DevEnv/DevEnv.csproj` 的 `Version` / `AssemblyVersion` / `FileVersion` / `InformationalVersion`（后两者形如 `X.Y.Z.0`）
+- `SigxorToolbox/SigxorToolbox.csproj` 的 `Version` / `AssemblyVersion` / `FileVersion` / `InformationalVersion`（后两者形如 `X.Y.Z.0`）
 - `CHANGELOG.md` 里的 `## [x.y.z] - 日期`
 
 改完跑 `make verify`；CI 会重复校验同一件事，不一致就构建失败。
 
 ## 本机生产版升级
 
-`make upgrade` 用一条命令更新本机已安装的生产版（`%LOCALAPPDATA%\Programs\DevEnv`，或卸载注册表记录的 `InstallLocation`）：
+本机已安装的生产版（`%LOCALAPPDATA%\Programs\SigxorToolbox`，或卸载注册表记录的 `InstallLocation`）用标准目标组合升级，不再提供 `make upgrade`：
 
-1. `scripts/bump-version.ps1 -SkipChangelog` 递增补丁版本（`BUMP_ARGS="-Part minor"` 可改次版本 / 主版本），只同步 `VERSION` 与 `DevEnv/DevEnv.csproj` 四个版本属性，不读写 `CHANGELOG.md`（CHANGELOG 由人 / AI 另外补充，单独用 `make bump-version` 时仍按「未发布」段或 `-Note` 同步）。
+1. `make bump-version` 递增版本号并同步 `VERSION`、`SigxorToolbox/SigxorToolbox.csproj` 四个版本属性与 `CHANGELOG.md`（`BUMP_ARGS="-Part minor"` 可改次版本 / 主版本）。
 2. `make package` 生成 NSIS 安装程序到 `publish/release/`（中间 publish / 暂存目录放在 `%TEMP%` 并在结束时删除，目录里只留 setup.exe）。
-3. `scripts/upgrade.ps1` 备份旧 `DevEnv.exe` 为 `.bak`，静默运行安装程序 `/S`（安装程序关闭运行中的实例、覆盖程序文件并重新启动新版），校验安装后的 exe 的 `ProductVersion` 与安装程序版本一致；新版启动失败或校验失败时恢复 `.bak` 并重启旧版。
+3. 手动运行安装程序安装；安装程序会关闭运行中的实例、覆盖程序文件并启动新版（`.onInstSuccess`）。发布后也可以在应用内走自动更新。
 
-`make upgrade UPGRADE_ARGS=-DryRun` 只打印将要做什么，不改版本号。安装程序在静默安装成功后会启动新版（`.onInstSuccess`），关闭运行中实例的动作移到了安装阶段（`SecMain`），仅打开安装程序不会结束正在运行的 DevEnv。
+关闭运行中实例的动作在安装阶段（`SecMain`），仅打开安装程序不会结束正在运行的 SigxorToolbox。
 
 ## 发布
 
@@ -66,22 +65,22 @@ LC_ALL=C grep -c '[^ -~\t]' Makefile
 - 构建产物保留在各项目目录：使用 .NET SDK 默认的 `<项目目录>/bin/`、`<项目目录>/obj/`，不要通过 `Directory.Build.props` 或 csproj 重定向到仓库根目录。
 - 仓库不保留 `global.json`，使用本机安装且支持 .NET 10 的 SDK。
 - 根目录的 `Directory.Build.props` 只放跨项目共用的构建开关（当前只有本机 `NuGetAudit=false`，CI 仍开启审计），不要在里面重定向输出目录。
-- **构建产物不入库**。`website/` 的 `.gitignore` 已忽略 `node_modules`、`dist` 等；`DevEnv.Core/LavaEnv/Resources/tools/7zr.exe` 是**故意入库**的例外：它让 CI 全新克隆也能解压 7z / tar.gz。WxMedia 与 WiFi 密码查看器已改为 C# + Vue，不再有 `DevEnv/Resources/apps/*.exe` 或预编译 C++ 小工具。
+- **构建产物不入库**。`website/` 的 `.gitignore` 已忽略 `node_modules`、`dist` 等；`SigxorToolbox.Core/LavaEnv/Resources/tools/7zr.exe` 是**故意入库**的例外：它让 CI 全新克隆也能解压 7z / tar.gz。WxMedia 与 WiFi 密码查看器已改为 C# + Vue，不再有 `SigxorToolbox/Resources/apps/*.exe` 或预编译 C++ 小工具。
 
 ## 测试
 
-**服务层逻辑改动要配测试**。`DevEnv.Tests` 只引用 `DevEnv.Core`，测纯函数、序列化与文件 / 路径处理；测不了的东西（注册表、提权、进程、界面）不要硬写，要测就把逻辑抽成可注入的纯函数。
+**服务层逻辑改动要配测试**。`SigxorToolbox.Tests` 只引用 `SigxorToolbox.Core`，测纯函数、序列化与文件 / 路径处理；测不了的东西（注册表、提权、进程、界面）不要硬写，要测就把逻辑抽成可注入的纯函数。
 
 - 涉及格式化的断言必须锁 `InvariantCulture`（见 `InvariantCultureScope`），否则换个语言环境就红。
-- 测试文件放在 `DevEnv.Tests/` 根目录，一个被测类型一个文件。
+- 测试文件放在 `SigxorToolbox.Tests/` 根目录，一个被测类型一个文件。
 - `make test` 执行，CI 发版前也会跑。
 
 ## 发版后同步官网
 
 程序发版后必须同步官网并重新部署。GitHub Release 成功后检查 `website/`：
 
-- 必改：`guide/getting-started.md` 与 `guide/releases.md` 的当前版本号、安装程序 / 便携包直达链接（版本资产名形如 `DevEnv-<ver>-win-x64-setup.exe`）。
-- 按需改：用户可见功能、安装方式或数据目录有变化时，同步 `guide/features.md` 与对应工具页；不要留下「独立窗口」「启动器」「原生工具窗」等旧界面描述，所有工具、设置与关于都是主窗口内的 SPA 路由（剪贴板已独立为 SigXorClipboard）。
+- 必改：`guide/getting-started.md` 与 `guide/releases.md` 的当前版本号、安装程序 / 便携包直达链接（版本资产名形如 `SigxorToolbox-Setup-<ver>-win-x64.exe`）。
+- 按需改：用户可见功能、安装方式或数据目录有变化时，同步 `guide/features.md` 与对应工具页；不要留下「独立窗口」「启动器」「原生工具窗」等旧界面描述，所有工具、设置与关于都是主窗口内的 SPA 路由（剪贴板已独立为 SigxorClipboard）。
 - 首页 / 页脚版本号由 `website/vite.config.ts` 读取仓库根 `VERSION` 自动注入，不需要手改。
 - 部署：`make deploy-web`（等价 `website/deploy.ps1`），项目 `devenv-docs` → https://devenv.cn/。官网不走 CI，必须本机执行；部署前可 `cd website && npm run build && npm run preview` 本地检查。详细步骤见 `website/guide/releases.md` 的「同步官网并部署」。
 

@@ -3,7 +3,7 @@ import HomePage from '@/pages/HomePage.vue'
 import SettingsPage from '@/pages/SettingsPage.vue'
 import AboutPage from '@/pages/AboutPage.vue'
 import WorkspacePage from '@/pages/WorkspacePage.vue'
-import DevEnvWorkspace from '@/workspaces/DevEnvWorkspace.vue'
+import SigxorToolboxWorkspace from '@/workspaces/SigxorToolboxWorkspace.vue'
 import LavaWorkspace from '@/workspaces/LavaWorkspace.vue'
 import ToolPlaceholderPage from '@/pages/ToolPlaceholderPage.vue'
 
@@ -25,7 +25,7 @@ const router = createRouter({
     { path: '/', name: 'home', component: HomePage, meta: { title: '系统监控' } },
     { path: '/settings', name: 'settings', component: SettingsPage, meta: { title: '设置' } },
     { path: '/about', name: 'about', component: AboutPage, meta: { title: '关于与帮助' } },
-    { path: '/devenv', name: 'devenv', component: DevEnvWorkspace, meta: { title: '开发环境' } },
+    { path: '/devenv', name: 'devenv', component: SigxorToolboxWorkspace, meta: { title: '开发环境' } },
     { path: '/lava', name: 'lava', component: LavaWorkspace, meta: { title: '熔岩环境' } },
     { path: '/catalog', redirect: '/' },
     { path: '/catalog/:group', redirect: '/' },

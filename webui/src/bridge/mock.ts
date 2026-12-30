@@ -218,8 +218,8 @@ export function handleMockRequest(request: { id: number; method: string; params?
         win11Status: '当前：Win11 默认一级菜单（浏览器模拟）',
         isAdmin: false,
         summary: '浏览器模拟状态',
-        configPath: 'C:\\Users\\demo\\Documents\\FNSoftware\\DevEnv\\ContextMenu\\menu_configs.json',
-        backupDir: 'C:\\Users\\demo\\Documents\\FNSoftware\\DevEnv\\ContextMenu\\backups',
+        configPath: 'C:\\Users\\demo\\Documents\\FNSoftware\\SigxorToolbox\\ContextMenu\\menu_configs.json',
+        backupDir: 'C:\\Users\\demo\\Documents\\FNSoftware\\SigxorToolbox\\ContextMenu\\backups',
       }
 
     case 'contextmenu.system.list':
@@ -246,8 +246,8 @@ export function handleMockRequest(request: { id: number; method: string; params?
 
     case 'contextmenu.custom.list':
       return {
-        configPath: 'C:\\Users\\demo\\Documents\\FNSoftware\\DevEnv\\ContextMenu\\menu_configs.json',
-        backupDir: 'C:\\Users\\demo\\Documents\\FNSoftware\\DevEnv\\ContextMenu\\backups',
+        configPath: 'C:\\Users\\demo\\Documents\\FNSoftware\\SigxorToolbox\\ContextMenu\\menu_configs.json',
+        backupDir: 'C:\\Users\\demo\\Documents\\FNSoftware\\SigxorToolbox\\ContextMenu\\backups',
         isAdmin: false,
         items: [
           {

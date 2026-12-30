@@ -1,11 +1,11 @@
 # NetworkWatch
 
-按进程展示 TCP/UDP 连接与上下行速率，并提供端口管理与一键测速。源码位于 `DevEnv.Core/NetworkWatch/`，界面在燧岚工具箱的「网络监控」页。
+按进程展示 TCP/UDP 连接与上下行速率，并提供端口管理与一键测速。源码位于 `SigxorToolbox.Core/NetworkWatch/`，界面在燧岚工具箱的「网络监控」页。
 
 ## 源码位置
 
 ```
-DevEnv.Core/NetworkWatch/
+SigxorToolbox.Core/NetworkWatch/
 ├── Models/
 ├── Services/
 ├── Native/

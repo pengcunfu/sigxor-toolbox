@@ -2,16 +2,16 @@
   <img src="assets/brand/logo-flat-256.png" width="96" alt="燧岚工具箱 Logo">
 </p>
 
-<h1 align="center">燧岚工具箱</h1>
+<h1 align="center">SigxorToolbox</h1>
 
 <p align="center">
   Windows 上的开发环境管理与效率工具箱：把服务启停、系统监控、网络诊断、文件处理和日常小工具收进同一个轻量桌面壳。
 </p>
 
 <p align="center">
-  <a href="https://github.com/pengcunfu/sigxor-devenv/releases/latest"><img src="https://img.shields.io/github/v/release/pengcunfu/sigxor-devenv?label=release" alt="Release"></a>
-  <a href="https://github.com/pengcunfu/sigxor-devenv/actions/workflows/release.yml"><img src="https://github.com/pengcunfu/sigxor-devenv/actions/workflows/release.yml/badge.svg" alt="Release workflow"></a>
-  <a href="https://github.com/pengcunfu/sigxor-devenv/stargazers"><img src="https://img.shields.io/github/stars/pengcunfu/sigxor-devenv?style=flat" alt="Stars"></a>
+  <a href="https://github.com/pengcunfu/sigxor-toolbox/releases/latest"><img src="https://img.shields.io/github/v/release/pengcunfu/sigxor-toolbox?label=release" alt="Release"></a>
+  <a href="https://github.com/pengcunfu/sigxor-toolbox/actions/workflows/release.yml"><img src="https://github.com/pengcunfu/sigxor-toolbox/actions/workflows/release.yml/badge.svg" alt="Release workflow"></a>
+  <a href="https://github.com/pengcunfu/sigxor-toolbox/stargazers"><img src="https://img.shields.io/github/stars/pengcunfu/sigxor-toolbox?style=flat" alt="Stars"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-blue.svg" alt="License: Apache 2.0"></a>
   <img src="https://img.shields.io/badge/platform-Windows%2010%2B%20x64-0078D4" alt="Platform">
   <img src="https://img.shields.io/badge/.NET-10-512BD4" alt=".NET 10">
@@ -19,9 +19,9 @@
 
 ---
 
-燧岚工具箱（项目代号 DevEnv）是一个面向 Windows 的开源桌面工具集。产品显示名是 **燧岚工具箱**，程序集名、进程名与可执行文件为 `DevEnv`（`DevEnv.exe`），发布资产前缀为 `DevEnv`，官网与文档站为 **[devenv.cn](https://devenv.cn/)**。
+SigxorToolbox（显示名「燧岚工具箱」）是一个面向 Windows 的开源桌面工具集。产品显示名是 **燧岚工具箱**，程序集名、进程名与可执行文件为 `SigxorToolbox`（`SigxorToolbox.exe`），发布资产前缀为 `SigxorToolbox`，官网与文档站为 **[devenv.cn](https://devenv.cn/)**。
 
-界面由一个 WinForms 薄宿主承载 **Vue 3 单页应用**（单个 WebView2），进程内通过 WebMessage JSON-RPC 调用 `DevEnv.Core` 服务层，没有本地 HTTP 服务。
+界面由一个 WPF 薄宿主承载 **Vue 3 单页应用**（单个 WebView2），进程内通过 WebMessage JSON-RPC 调用 `SigxorToolbox.Core` 服务层，没有本地 HTTP 服务。
 
 ## 功能特性
 
@@ -49,12 +49,12 @@
 
 ## 下载与安装
 
-从 [Releases](https://github.com/pengcunfu/sigxor-devenv/releases/latest) 下载最新版本：
+从 [Releases](https://github.com/pengcunfu/sigxor-toolbox/releases/latest) 下载最新版本：
 
 | 方式 | 文件 | 说明 |
 |------|------|------|
-| 安装版（推荐） | `DevEnv-<ver>-win-x64-setup.exe` | 安装到 `%LOCALAPPDATA%\Programs\DevEnv`，无需管理员权限，创建「燧岚工具箱」与「DevEnv」两个开始菜单入口；卸载默认保留用户数据 |
-| 便携版 | `DevEnv-<ver>-win-x64.zip` | 解压到任意可写目录，运行 `DevEnv.exe` |
+| 安装版（推荐） | `SigxorToolbox-Setup-<ver>-win-x64.exe` | 安装到 `%LOCALAPPDATA%\Programs\SigxorToolbox`，无需管理员权限，在开始菜单 `SigxorToolbox` 目录只创建「燧岚工具箱」一个启动快捷方式（不创建卸载快捷方式，桌面快捷方式可选且默认不勾选）；安装与卸载清理旧标识 `SigxorDevEnv`、更早的 `DevEnv` 遗留入口；卸载默认保留用户数据 |
+| 便携版 | `SigxorToolbox-<ver>-win-x64.zip` | 解压到任意可写目录，运行 `SigxorToolbox.exe` |
 
 系统要求：
 
@@ -72,22 +72,24 @@
 
 快捷键均可在「设置 → 快捷键」中修改。完整使用说明见 [在线文档](https://devenv.cn/)。
 
-用户数据保存在 `文档\FNSoftware\DevEnv\`（`data.json`、`config.json`、`logs\` 等），缓存、组件与 WebView2 配置在其中的 `AppData\` 子目录，升级与重装不会丢失。
+用户数据保存在 `文档\FNSoftware\SigxorToolbox\`（`data.json`、`config.json`、`logs\` 等），缓存、组件与 WebView2 配置在其中的 `AppData\` 子目录，升级与重装不会丢失。
+
+首次启动会从改名前的旧数据目录 `文档\FNSoftware\SigxorDevEnv\`（以及更早的 `文档\FNSoftware\DevEnv\`、`文档\FNSoftware\DevBox\`）只读导入缺失的用户数据，不修改、不删除旧目录；旧目录仍保留供其他项目读取。
 
 ## 技术栈
 
-- **宿主**：.NET 10 + WinForms（`WinExe`），全局热键、原生浮层与自更新，不依赖 WPF
+- **宿主**：.NET 10 + WPF（`WinExe`），全局热键、Hosts 编辑器与自更新，不启用 WinForms
 - **界面**：Vue 3 + Vite + TypeScript + Pinia + Element Plus，运行在单个 WebView2；`webui/dist` 按内容指纹嵌入 exe
-- **服务层**：`DevEnv.Core` 普通类库，按功能分子目录，界面进程内直调
+- **服务层**：`SigxorToolbox.Core` 普通类库，按功能分子目录，界面进程内直调
 - **官网 / 文档**：Vue 3 + Vite + markdown-it，部署在 Cloudflare Pages
 
 ## 项目结构
 
 | 路径 | 说明 |
 |------|------|
-| `DevEnv/` | WinForms 宿主：主窗口（WebView2）、热键、原生浮层、更新器入口 |
-| `DevEnv.Core/` | 应用服务层：环境、网络、进程、更新 |
-| `DevEnv.Tests/` | xunit 单元测试（只引用 `DevEnv.Core`） |
+| `SigxorToolbox/` | WPF 宿主：主窗口（WebView2）、热键、Hosts 编辑器、更新器入口 |
+| `SigxorToolbox.Core/` | 应用服务层：环境、网络、进程、更新 |
+| `SigxorToolbox.Tests/` | xunit 单元测试（只引用 `SigxorToolbox.Core`） |
 | `webui/` | 主界面的 Vue 单页应用与工具页面 |
 | `website/` | 官网与文档站（devenv.cn） |
 | `docs/` | 子项目说明文档 |
@@ -103,8 +105,8 @@
 - GNU Make 与 Git for Windows（提供 `sh.exe`；Windows 下也可直接用 PowerShell 调用脚本）
 
 ```bash
-git clone https://github.com/pengcunfu/sigxor-devenv.git
-cd sigxor-devenv
+git clone https://github.com/pengcunfu/sigxor-toolbox.git
+cd sigxor-toolbox
 
 make build     # 构建 webui 与整个解决方案（Release）
 make run       # 以 Debug 增量编译并运行主程序，界面走 Vite 开发服务器（npm run dev）
@@ -115,8 +117,8 @@ make verify    # 校验 VERSION / csproj / CHANGELOG 版本一致
 开发调试时可指定启动页：
 
 ```bash
-DEVENV_START_PAGE=lava make run          # 直接进入熔岩工作区
-DEVENV_START_PAGE=network make run       # 直接进入网络监控
+SIGXORTOOLBOX_START_PAGE=lava make run          # 直接进入熔岩工作区
+SIGXORTOOLBOX_START_PAGE=network make run       # 直接进入网络监控
 ```
 
 打包发布（需要 NSIS 3.x 与 PowerShell）：
@@ -126,26 +128,26 @@ make publish   # 框架依赖单文件发布到 publish/win-x64/
 make package   # 便携 zip + NSIS 安装程序 + 组件包 + latest.json
 ```
 
-发版由 `v*` 标签触发 GitHub Actions；提交标签前请让 `VERSION`、`DevEnv/DevEnv.csproj` 与 `CHANGELOG.md` 三处一致。详见 [版本发布指南](https://devenv.cn/guide/releases)。
+发版由 `v*` 标签触发 GitHub Actions；提交标签前请让 `VERSION`、`SigxorToolbox/SigxorToolbox.csproj` 与 `CHANGELOG.md` 三处一致。详见 [版本发布指南](https://devenv.cn/guide/releases)。
 
 ## 测试与自检
 
 - 单元测试：`make test`（xunit，覆盖服务层纯逻辑、序列化与文件 / 路径处理）
-- 单页壳自检：`DevEnv.exe --webui-check %TEMP%\webui.txt`
-- 完整自检：`DevEnv.exe --webui-full-check`
+- 单页壳自检：`SigxorToolbox.exe --webui-check %TEMP%\webui.txt`
+- 完整自检：`SigxorToolbox.exe --webui-full-check`
 
 ## 参与贡献
 
-欢迎提交 [Issue](https://github.com/pengcunfu/sigxor-devenv/issues) 与 Pull Request。开始改动前请阅读 [AGENTS.md](AGENTS.md)，其中记录了项目结构、常用命令、硬性约定与 `docs/agents/` 参考文档索引。
+欢迎提交 [Issue](https://github.com/pengcunfu/sigxor-toolbox/issues) 与 Pull Request。开始改动前请阅读 [AGENTS.md](AGENTS.md)，其中记录了项目结构、常用命令、硬性约定与 `docs/agents/` 参考文档索引。
 
 - 提交信息使用中文，格式为「`类型: 标题`」加正文说明
 - 服务层逻辑改动请补充单元测试
 - 修改功能时同步更新 `CHANGELOG.md` 与 `website/guide/`
-- 新功能按 `DevEnv.Core/<模块>` + `webui/src/tools/<模块>` 放置，不恢复独立进程或本地原生工具窗
+- 新功能按 `SigxorToolbox.Core/<模块>` + `webui/src/tools/<模块>` 放置，不恢复独立进程或本地原生工具窗
 
 ## 安全与隐私
 
-- 所有用户数据保存在本机 `文档\FNSoftware\DevEnv\`，程序不收集、不上传使用数据
+- 所有用户数据保存在本机 `文档\FNSoftware\SigxorToolbox\`，程序不收集、不上传使用数据
 - 联网仅用于检查更新与翻译窗口加载你选择的翻译站点
 - Hosts 编辑、断网修复与部分右键菜单操作按需通过 UAC 提权，主程序保持普通权限
 - **文件粉碎不可恢复**，操作前请确认目标路径；程序会拒绝磁盘根目录与系统关键目录
@@ -156,4 +158,4 @@ make package   # 便携 zip + NSIS 安装程序 + 组件包 + latest.json
 
 ---
 
-如果这个项目对你有帮助，欢迎点一个 ⭐ Star，或到 [Issues](https://github.com/pengcunfu/sigxor-devenv/issues) 反馈问题与建议。也可以邮件联系：<contact@fireneb.com>。
+如果这个项目对你有帮助，欢迎点一个 ⭐ Star，或到 [Issues](https://github.com/pengcunfu/sigxor-toolbox/issues) 反馈问题与建议。也可以邮件联系：<contact@fireneb.com>。

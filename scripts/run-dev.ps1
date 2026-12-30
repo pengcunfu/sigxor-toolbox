@@ -1,5 +1,5 @@
 # Start the Vite dev server (webui/, `npm run dev`) if it is not already
-# serving, then launch the WinForms host in Debug against it via DEVENV_WEBUI_URL.
+# serving, then launch the WPF host in Debug against it via SIGXORTOOLBOX_WEBUI_URL.
 #
 # Front-end edits are picked up by Vite HMR without rebuilding webui/dist;
 # C# edits are still picked up by `dotnet run` incremental build. The Vite
@@ -16,7 +16,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 if (-not $Project) {
-    $Project = Join-Path $root 'DevEnv\DevEnv.csproj'
+    $Project = Join-Path $root 'SigxorToolbox\SigxorToolbox.csproj'
 }
 $webui = Join-Path $root 'webui'
 $url = "http://localhost:$Port"
@@ -71,7 +71,7 @@ if (-not (Test-Path (Join-Path $webui 'node_modules'))) {
 }
 
 $vite = $null
-$logDir = Join-Path ([System.IO.Path]::GetTempPath()) 'devenv-vite'
+$logDir = Join-Path ([System.IO.Path]::GetTempPath()) 'sigxortoolbox-vite'
 $outLog = Join-Path $logDir 'vite.out.log'
 $errLog = Join-Path $logDir 'vite.err.log'
 $ownerFile = Join-Path $logDir "vite-owner-$Port.txt"
@@ -163,8 +163,8 @@ else {
     Write-Output "[ok] vite dev server ready on $url"
 }
 
-$env:DEVENV_DEV = '1'
-$env:DEVENV_WEBUI_URL = $url
+$env:SIGXORTOOLBOX_DEV = '1'
+$env:SIGXORTOOLBOX_WEBUI_URL = $url
 
 $exitCode = 0
 try {

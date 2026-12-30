@@ -16,14 +16,14 @@
 
 - 已有菜单读取 HKCR 的 `*` / `Directory` / `Directory\Background` / `DesktopBackground` / `AllFilesystemObjects` 下 `shell` 与 `shellex\ContextMenuHandlers`。
 - 命令项通过 HKCU 影子键写 `LegacyDisable` 禁用；COM 扩展通过 `HKCU\Software\Microsoft\Windows\CurrentVersion\Shell Extensions\Blocked` 写 CLSID 禁用，均不需要管理员。
-- 删除前用 `reg export` 备份到 `文档\FNSoftware\DevEnv\ContextMenu\backups\`；HKLM 项走提权子进程。
+- 删除前用 `reg export` 备份到 `文档\FNSoftware\SigxorToolbox\ContextMenu\backups\`；HKLM 项走提权子进程。
 - 自定义项作用域是文件 / 文件夹 / 文件夹空白处 / 桌面，分别对应 `*` / `Directory` / `Directory\Background` / `DesktopBackground`；不要把桌面写成 `Directory\Background`。
 
 ## 断网修复（`net-repair`）
 
 - 入口在工具目录的「系统维护」页签。
-- 诊断（网卡 / 网关 / 外网 / DNS / 代理 / Hosts / 劫持）只读；修复按需提权：普通权限下由 `DevEnv.exe --network-repair-apply <请求文件>` 子进程执行 `netsh` / `powershell` / `sc.exe` 并回写 JSON 结果，主程序不整体提权。
-- Hosts 清理先备份到 `文档\FNSoftware\DevEnv\NetworkRepair\hosts\`，历史在 `history.json`。
+- 诊断（网卡 / 网关 / 外网 / DNS / 代理 / Hosts / 劫持）只读；修复按需提权：普通权限下由 `SigxorToolbox.exe --network-repair-apply <请求文件>` 子进程执行 `netsh` / `powershell` / `sc.exe` 并回写 JSON 结果，主程序不整体提权。
+- Hosts 清理先备份到 `文档\FNSoftware\SigxorToolbox\NetworkRepair\hosts\`，历史在 `history.json`。
 - Winsock / TCP-IP 重置需要在结果里标记「重启后生效」。
 - 自检由 `--webui-full-check` 覆盖（适配器、历史与自动诊断）。
 

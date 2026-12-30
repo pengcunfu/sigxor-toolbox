@@ -4,6 +4,27 @@
 
 格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+## [Unreleased]
+
+### Changed
+- 产品标识按 `BRAND-01`、`BRAND-07` 由 `DevEnv` 改为 `SigxorDevEnv`（解决方案 `SigxorDevEnv.sln`、工程目录 `SigxorDevEnv/` / `SigxorDevEnv.Core/` / `SigxorDevEnv.Tests/`、命名空间、程序集、exe、安装目录 `%LOCALAPPDATA%\Programs\SigxorDevEnv`、注册表卸载项与自启值、单实例名、发布产物与 `latest.json` 同步）；中文显示名保持「燧岚工具箱」，新增英文搜索别名「Sigxor Dev Env」（`BRAND-04`）
+- 数据目录改为 `文档\FNSoftware\SigxorDevEnv\`；首次启动从改名前的旧目录 `文档\FNSoftware\DevEnv\` 与更早的 `文档\FNSoftware\DevBox\` 只读导入缺失的用户数据（幂等、不覆盖、不改动不删除旧目录，外部项目仍可读取旧目录），`%LOCALAPPDATA%\DevEnv` 与 `%LOCALAPPDATA%\SigXor` 同样只读导入（`BRAND-08`）
+- 安装器按 `BRAND-04`、`BRAND-05` 调整：开始菜单目录改为无空格的 `SigxorDevEnv`，目录内只创建「燧岚工具箱.lnk」与「Sigxor Dev Env.lnk」两个启动快捷方式，不创建卸载快捷方式，桌面快捷方式改为可选组件且默认不勾选；安装与卸载清理旧标识 `DevEnv` 与旧显示名「燧岚开发盒子」/「燧岚工具箱」遗留的开始菜单目录与快捷方式、桌面快捷方式、旧安装目录、旧 Run 值与旧卸载注册表键，卸载默认保留用户数据与旧数据目录（`BRAND-08`）；安装包命名改为 `SigxorDevEnv-Setup-<版本>-win-x64.exe`
+- 应用内开始菜单托管目录改为 `SigxorDevEnv`，启动时把旧「燧岚工具箱」/「燧岚开发盒子」目录的托管快捷方式迁入并清理旧标识 / 旧显示名 / 旧卸载入口快捷方式；自启 Run 值清理旧名 `DevEnv` 与「燧岚开发盒子」
+- 调试与覆盖环境变量前缀由 `DEVENV_` 改为 `SIGXORDEVENV_`：`SIGXORDEVENV_WEBUI_URL`、`SIGXORDEVENV_DEV`、`SIGXORDEVENV_START_PAGE`、`SIGXORDEVENV_UPDATE_MANIFEST`、`SIGXORDEVENV_WEBUI_DEVTOOLS`、`SIGXORDEVENV_STARTUP_TRACE`、`SIGXORDEVENV_ALLOW_INJECTED_HOTKEYS`、`SIGXORDEVENV_WEBVIEW2_USER_DATA_FOLDER`，同步脚本、C#、文档与测试
+- 产品标识按 `BRAND-01`、`BRAND-07` 由 `SigxorDevEnv` 改为 `SigxorToolbox`（解决方案 `SigxorToolbox.sln`、工程目录 `SigxorToolbox/` / `SigxorToolbox.Core/` / `SigxorToolbox.Tests/`、命名空间、程序集、exe、安装目录 `%LOCALAPPDATA%\Programs\SigxorToolbox`、注册表卸载项与自启值、单实例名、虚拟主机名、更新器日志路径、UserAgent、发布产物与 `latest.json` 同步）；中文显示名保持「燧岚工具箱」，去掉英文搜索别名「Sigxor Dev Env」
+- 数据目录改为 `文档\FNSoftware\SigxorToolbox\`；首次启动从改名前的 `文档\FNSoftware\SigxorDevEnv\` 与更早的 `文档\FNSoftware\DevEnv\`、`文档\FNSoftware\DevBox\` 只读导入缺失的用户数据（幂等、不覆盖、不改动不删除旧目录），`文档\FNSoftware\SigXor` 保留原样供截屏项目首次启动导入；`%LOCALAPPDATA%\DevEnv` 与 `%LOCALAPPDATA%\SigXor` 同样只读导入（`BRAND-08`）
+- 开始菜单只创建「燧岚工具箱.lnk」一个启动快捷方式，去掉英文别名 `Sigxor Dev Env.lnk`（`BRAND-05`）；安装与卸载清理旧标识 `SigxorDevEnv` / `DevEnv`、旧英文别名与旧显示名「燧岚开发盒子」遗留的开始菜单目录与快捷方式、桌面快捷方式、旧安装目录 `%LOCALAPPDATA%\Programs\SigxorDevEnv`、旧 Run 值与旧卸载注册表键，卸载默认保留用户数据与旧数据目录（`BRAND-08`）；安装包命名改为 `SigxorToolbox-Setup-<版本>-win-x64.exe`
+- 应用内开始菜单托管目录改为 `SigxorToolbox`，启动时把旧 `SigxorDevEnv` /「燧岚工具箱」/「燧岚开发盒子」目录的托管快捷方式迁入并清理旧标识 / 旧英文别名 / 旧显示名 / 旧卸载入口快捷方式；自启 Run 值清理旧名 `SigxorDevEnv`、`DevEnv` 与「燧岚开发盒子」
+- 调试与覆盖环境变量前缀由 `SIGXORDEVENV_` 改为 `SIGXORTOOLBOX_`：`SIGXORTOOLBOX_WEBUI_URL`、`SIGXORTOOLBOX_DEV`、`SIGXORTOOLBOX_START_PAGE`、`SIGXORTOOLBOX_UPDATE_MANIFEST`、`SIGXORTOOLBOX_WEBUI_DEVTOOLS`、`SIGXORTOOLBOX_STARTUP_TRACE`、`SIGXORTOOLBOX_ALLOW_INJECTED_HOTKEYS`、`SIGXORTOOLBOX_WEBVIEW2_USER_DATA_FOLDER`，同步脚本、C#、文档与测试
+
+## [2.3.42] - 2026-12-30
+
+### Changed
+- 宿主壳由 WinForms 迁移回 WPF（设计规范 `UI-14`）：`DevEnv/DevEnv.csproj` 改为只开 `UseWPF`、不设 `UseWindowsForms`，移除 `RemoveWebView2WpfReference` 目标并恢复 WebView2 WPF 控件引用（`NoWarn` 屏蔽已知 MSB3277），`Resources/icon.ico` 同时作为 WPF `Resource` 供窗口 `Icon` 引用；`Program.Main` 改为创建 `App` 并 `InitializeComponent()` + `Run()`；`App` 重写为 `System.Windows.Application`（`OnStartup` 分发探针与提权模式、`DispatcherUnhandledException` 写 `crash.log`、`HwndSource` + `HWND_MESSAGE` 承载全局热键、`Shutdown` + `Environment.Exit` 退出）；`UiDispatcher` 底层改为 WPF Dispatcher；`CursorScreen` 改用 Win32 `MonitorFromPoint` / `GetMonitorInfo` / `GetDpiForMonitor` 计算鼠标所在屏工作区（DIP），不再依赖 WinForms `Screen`；文件 / 文件夹对话框改用 WPF `OpenFileDialog` / `SaveFileDialog` / `OpenFolderDialog`，消息框与剪贴板同步改用 WPF
+- 主窗口 `WebShellWindow` 改为 WPF `Window`（`DevEnv/WebShell/WebShellWindow.xaml` + 代码后置）：系统标题栏、`Icon="/Resources/icon.ico"`、屏幕外预热与 `ShowAndActivate`、启动占位与失败面板改为 XAML 控件，`WebShellHost` 的延时打开改用 `DispatcherTimer`；Hosts 编辑器 `HostsEditForm` 改为 WPF `HostsEditWindow`（`DevEnv/Windows/HostsEditWindow.xaml`），保留保存 / 重新加载 / 在记事本中打开 / 定位到文件 / 环境变量 / 实时校验与 Ctrl+S；原生窗口功能性配色集中定义在 `App.xaml` 资源画刷（UI-04）；`--webui-check` 标题栏断言同步改为 WPF `WindowStyle` / `ResizeMode`
+- 文档同步：`AGENTS.md`、`README.md`、`docs/agents/main-window.md`、`docs/agents/webui-shell.md`、`Makefile` 与 `scripts/run-dev.ps1` / `scripts/stop-app.ps1` 注释改为 WPF 宿主描述
+
 ## [2.3.41] - 2026-12-29
 
 ### Changed

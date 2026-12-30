@@ -1,6 +1,6 @@
 ﻿name: Release
 
-# 发版前请同步：VERSION、DevEnv.csproj（Version 等）、CHANGELOG.md，再打标签 vX.Y.Z
+# 发版前请同步：VERSION、SigxorToolbox.csproj（Version 等）、CHANGELOG.md，再打标签 vX.Y.Z
 on:
   push:
     tags:
@@ -15,10 +15,10 @@ on:
 env:
   DOTNET_VERSION: '10.0.x'
   NODE_VERSION: '24'
-  CSPROJ: DevEnv/DevEnv.csproj
-  APP_ID: DevEnv
-  PRODUCT_NAME: 燧岚工具箱
-  ARTIFACT_NAME: DevEnv
+  CSPROJ: SigxorToolbox/SigxorToolbox.csproj
+  APP_ID: SigxorToolbox
+  PRODUCT_NAME: SigxorToolbox
+  ARTIFACT_NAME: SigxorToolbox
   COMPANY_NAME: 燧岚
   RUNTIME: win-x64
 
@@ -70,22 +70,22 @@ jobs:
             Git tag:     $tag ($semver)
             VERSION:     $versionFile
 
-          Before releasing, set VERSION, DevEnv.csproj <Version>, and CHANGELOG ## [$semver], then commit and tag again.
+          Before releasing, set VERSION, SigxorToolbox.csproj <Version>, and CHANGELOG ## [$semver], then commit and tag again.
           "@
           }
 
-          $csproj = Get-Content DevEnv/DevEnv.csproj -Raw
+          $csproj = Get-Content SigxorToolbox/SigxorToolbox.csproj -Raw
           if ($csproj -notmatch '<Version>\s*([^\s<]+)\s*</Version>') {
-            Fail 'Could not parse <Version> from DevEnv.csproj'
+            Fail 'Could not parse <Version> from SigxorToolbox.csproj'
           }
           $csprojVersion = $Matches[1]
           if ($csprojVersion -ne $semver) {
             Fail @"
           Version mismatch:
             Git tag:           $semver
-            DevEnv.csproj: $csprojVersion
+            SigxorToolbox.csproj: $csprojVersion
 
-          Update <Version> in DevEnv.csproj to match the tag.
+          Update <Version> in SigxorToolbox.csproj to match the tag.
           "@
           }
 
@@ -139,7 +139,7 @@ jobs:
       # Service-layer unit tests gate the release: a failing suite must never
       # produce an installer. Only the test project runs, never the WPF host.
       - name: Run tests
-        run: dotnet test DevEnv.Tests/DevEnv.Tests.csproj -c Release --nologo
+        run: dotnet test SigxorToolbox.Tests/SigxorToolbox.Tests.csproj -c Release --nologo
 
       # 安装程序由 NSIS 生成。windows-latest 通常自带 NSIS，缺失时用 Chocolatey 安装。
       - name: Ensure NSIS
@@ -172,17 +172,17 @@ jobs:
           $version = '${{ steps.version.outputs.semver }}'
           $releaseDir = 'artifacts/release'
           $expected = @(
-            "$releaseDir/DevEnv-$version-${{ env.RUNTIME }}.zip",
-            "$releaseDir/DevEnv-$version-${{ env.RUNTIME }}.zip.sha256",
-            "$releaseDir/DevEnv-$version-${{ env.RUNTIME }}-setup.exe",
-            "$releaseDir/DevEnv-$version-${{ env.RUNTIME }}-setup.exe.sha256",
+            "$releaseDir/SigxorToolbox-$version-${{ env.RUNTIME }}.zip",
+            "$releaseDir/SigxorToolbox-$version-${{ env.RUNTIME }}.zip.sha256",
+            "$releaseDir/SigxorToolbox-Setup-$version-${{ env.RUNTIME }}.exe",
+            "$releaseDir/SigxorToolbox-Setup-$version-${{ env.RUNTIME }}.exe.sha256",
             "$releaseDir/latest.json"
           )
           foreach ($path in $expected) {
             if (-not (Test-Path $path)) { throw "发布产物缺失: $path" }
           }
 
-          $setup = Join-Path $releaseDir "DevEnv-$version-${{ env.RUNTIME }}-setup.exe"
+          $setup = Join-Path $releaseDir "SigxorToolbox-Setup-$version-${{ env.RUNTIME }}.exe"
           $setupInfo = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($setup)
           if ($setupInfo.ProductVersion -notlike "$version*") {
             throw "安装程序 ProductVersion 为 '$($setupInfo.ProductVersion)'，期望 '$version'"
@@ -224,10 +224,10 @@ jobs:
           $version = '${{ steps.version.outputs.semver }}'
           $releaseDir = 'artifacts/release'
           $assets = @(
-            "$releaseDir/DevEnv-$version-${{ env.RUNTIME }}.zip",
-            "$releaseDir/DevEnv-$version-${{ env.RUNTIME }}.zip.sha256",
-            "$releaseDir/DevEnv-$version-${{ env.RUNTIME }}-setup.exe",
-            "$releaseDir/DevEnv-$version-${{ env.RUNTIME }}-setup.exe.sha256",
+            "$releaseDir/SigxorToolbox-$version-${{ env.RUNTIME }}.zip",
+            "$releaseDir/SigxorToolbox-$version-${{ env.RUNTIME }}.zip.sha256",
+            "$releaseDir/SigxorToolbox-Setup-$version-${{ env.RUNTIME }}.exe",
+            "$releaseDir/SigxorToolbox-Setup-$version-${{ env.RUNTIME }}.exe.sha256",
             "$releaseDir/latest.json"
           )
 

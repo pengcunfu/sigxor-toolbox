@@ -8,10 +8,10 @@
 - `webui/src/pages/HomePage.vue`：首页仪表盘。顶部固定标题与刷新 / 显示项入口，下面按「概览 / 处理器 / 内存 / 网络 / 磁盘 / 显卡 / 进程与系统」分页；概览是四张指标卡加六格系统摘要，其余页签只放对应详情，默认 960 × 680 窗口不需要纵向滚动。页签用 `WindowsTabs`，显示项关闭后对应页签自动隐藏并回落到概览。页面底部不放假的数据来源 / 暂停说明条，这些信息属于抽屉或文档。
 - `webui/src/components/monitor/GaugeRing.vue`、`Sparkline.vue`：环形进度与趋势线，只负责绘制，不采样。
 - `webui/src/utils/monitor.ts`：字节 / 速率 / 运行时长 / GPU 显存等格式化，UI 不写死后端文案。
-- `DevEnv.Core/SystemMonitor/Models`：`SystemMonitorSnapshot` 与 `SystemMonitorSettings`。
-- `DevEnv.Core/SystemMonitor/Services/SystemMonitorService.cs`：采样入口；`SystemMonitorSettingsStore.cs` 负责配置读写；`SystemMonitorPdh.cs` 读取 PDH 计数器。
-- `DevEnv.Core/SystemMonitor/Native/SystemMonitorNative.cs`：Win32 / NT / PDH 声明。
-- `DevEnv/WebShell/SystemMonitorStream.cs`：推送泵。宿主侧唯一的采样循环，采完把快照作为 `monitor.snapshot` 事件推给 WebView。
+- `SigxorToolbox.Core/SystemMonitor/Models`：`SystemMonitorSnapshot` 与 `SystemMonitorSettings`。
+- `SigxorToolbox.Core/SystemMonitor/Services/SystemMonitorService.cs`：采样入口；`SystemMonitorSettingsStore.cs` 负责配置读写；`SystemMonitorPdh.cs` 读取 PDH 计数器。
+- `SigxorToolbox.Core/SystemMonitor/Native/SystemMonitorNative.cs`：Win32 / NT / PDH 声明。
+- `SigxorToolbox/WebShell/SystemMonitorStream.cs`：推送泵。宿主侧唯一的采样循环，采完把快照作为 `monitor.snapshot` 事件推给 WebView。
 
 ## 数据来源
 
@@ -43,7 +43,7 @@
 
 - 显示项：处理器、内存、磁盘、显卡、其他分区、每核负载、网络、进程亮点、系统统计、系统细节、运行信息。
 - 刷新频率：500–10000ms，默认 1000ms。
-- 配置写入 `文档\FNSoftware\DevEnv\SystemMonitor\settings.json`（camelCase），损坏时回落到默认值；不写 `%LOCALAPPDATA%`。
+- 配置写入 `文档\FNSoftware\SigxorToolbox\SystemMonitor\settings.json`（camelCase），损坏时回落到默认值；不写 `%LOCALAPPDATA%`。
 
 ## Bridge
 

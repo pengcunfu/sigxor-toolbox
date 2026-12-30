@@ -1,0 +1,1542 @@
+using System.Diagnostics;
+using System.IO;
+using System.Text;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using SigxorToolbox.Core;
+using SigxorToolbox.Core.DiskCleaner.Models;
+using SigxorToolbox.Core.FileTools.Models;
+using SigxorToolbox.Core.FileTools.Services;
+using SigxorToolbox.Core.LavaEnv.Services;
+using SigxorToolbox.Core.Models;
+using SigxorToolbox.Core.NetworkRepair.Models;
+using SigxorToolbox.Core.NetworkWatch.Models;
+using SigxorToolbox.Core.ServiceWatch.Models;
+using SigxorToolbox.Core.Shared;
+using SigxorToolbox.Core.Services;
+using SigxorToolbox.Core.SystemMonitor.Models;
+using SigxorToolbox.Core.SystemInfo.Services;
+using SigxorToolbox.Core.TextTools.Services;
+using SigxorToolbox.Core.Wifi.Models;
+using SigxorToolbox.Core.Wifi.Services;
+using SigxorToolbox.Host.Infrastructure;
+using SigxorToolbox.Host.Themes;
+using Microsoft.Web.WebView2.Core;
+
+namespace SigxorToolbox.Host.WebShell;
+
+/// <summary>
+/// Vue SPA 与宿主之间的进程内 JSON-RPC。
+/// 传输用 WebView2 的 WebMessage：JS → C# 走 postMessage，C# → JS 走 PostWebMessageAsJson。
+/// 只接受 sigxortoolbox.local 的消息；其它来源页面不能调用这里的方法。
+/// </summary>
+internal sealed class WebShellBridge : IDisposable
+{
+    private const string AppOrigin = "https://sigxortoolbox.local";
+
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        PropertyNameCaseInsensitive = true,
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+    };
+
+    private static readonly Dictionary<string, string> CategoryColors = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["系统管理"] = "#2563EB",
+        ["硬件与设备"] = "#0891B2",
+        ["网络与安全"] = "#DC2626",
+        ["性能与监控"] = "#7C3AED",
+        ["文件与截图"] = "#16A34A",
+        ["实用工具"] = "#0891B2",
+    };
+
+    /// <summary>已迁移到 Vue 的工具 → SPA 路由。迁移一个就加一条。</summary>
+    private static readonly Dictionary<string, string> MigratedToolRoutes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["sysinfo"] = "/tools/sysinfo",
+        ["startup"] = "/tools/startup",
+        ["disk-cleaner"] = "/tools/disk-cleaner",
+        ["hosts"] = "/tools/hosts",
+        ["file-tools"] = "/tools/file-tools",
+        ["context-menu"] = "/tools/context-menu",
+        ["processes"] = "/tools/processes",
+        ["services"] = "/tools/services",
+        ["network"] = "/tools/network",
+        ["ports"] = "/tools/ports",
+        ["speed"] = "/tools/speed",
+        ["net-repair"] = "/tools/net-repair",
+        ["wifi-password"] = "/tools/wifi-password",
+    };
+
+    /// <summary>系统工具菜单里已经能直接进 Vue 页面的 key。</summary>
+    private static readonly Dictionary<string, string> MigratedSystemToolRoutes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["hosts_editor"] = "/tools/hosts",
+    };
+
+    private readonly CoreWebView2 _core;
+    private readonly WebShellWindow _window;
+    private readonly TaskCompletionSource<bool> _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private HotkeyCaptureService? _hotkeyCapture;
+    private CancellationTokenSource? _shredCts;
+    private SystemMonitorStream? _monitorStream;
+    private bool _disposed;
+
+    public WebShellBridge(CoreWebView2 core, WebShellWindow window)
+    {
+        _core = core;
+        _window = window;
+        ThemeManager.ThemeChanged += OnThemeChanged;
+    }
+
+    public Task Ready => _ready.Task;
+
+    public bool IsReady => _ready.Task.IsCompletedSuccessfully;
+
+    public void Attach()
+    {
+        _core.WebMessageReceived += OnWebMessageReceived;
+    }
+
+    public void PostEvent(string name, object? payload)
+    {
+        if (_disposed) return;
+        try
+        {
+            string json = JsonSerializer.Serialize(new { @event = name, payload }, JsonOptions);
+            _core.PostWebMessageAsJson(json);
+        }
+        catch
+        {
+            // 页面正在销毁 / 进程已退出时忽略
+        }
+    }
+
+    private async void OnWebMessageReceived(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
+    {
+        long id = 0;
+        try
+        {
+            if (!IsTrustedOrigin(e.Source))
+            {
+                LogError($"拒绝来源不明的 WebMessage：{e.Source}", "WebShellBridge");
+                return;
+            }
+
+            JsonDocument document = JsonDocument.Parse(e.WebMessageAsJson);
+            using (document)
+            {
+                JsonElement root = document.RootElement;
+                // 兼容 JS 显式 postMessage(JSON.stringify(...)) 的情况
+                if (root.ValueKind == JsonValueKind.String)
+                {
+                    using JsonDocument inner = JsonDocument.Parse(root.GetString() ?? "{}");
+                    root = inner.RootElement.Clone();
+                }
+
+                if (!root.TryGetProperty("id", out JsonElement idElement)
+                    || !idElement.TryGetInt64(out id))
+                    return;
+                if (!root.TryGetProperty("method", out JsonElement methodElement)
+                    || methodElement.ValueKind != JsonValueKind.String)
+                    return;
+
+                string method = methodElement.GetString() ?? "";
+                JsonElement? parameters = root.TryGetProperty("params", out JsonElement parametersElement)
+                    ? parametersElement.Clone()
+                    : null;
+
+                object? result = await DispatchAsync(method, parameters);
+                PostResult(id, result);
+            }
+        }
+        catch (Exception ex)
+        {
+            LogError(ex, "WebShellBridge");
+            if (id != 0)
+                PostError(id, "E_HOST", ex.Message);
+        }
+    }
+
+    private async Task<object?> DispatchAsync(string method, JsonElement? parameters)
+    {
+        switch (method)
+        {
+            case "app.ready":
+            {
+                var info = BuildInfo();
+                _ready.TrySetResult(true);
+                return info;
+            }
+            case "app.ping":
+                return new { value = GetString(parameters, "value") ?? "", at = DateTimeOffset.Now.ToString("O") };
+
+            case "theme.get":
+                return ThemeResult();
+
+            case "theme.set":
+            {
+                bool dark = GetBool(parameters, "dark");
+                ThemeManager.Apply(dark);
+                return ThemeResult();
+            }
+
+            case "catalog.get":
+                return BuildCatalog();
+
+            case "settings.get":
+                return CoreServices.Settings.GetConfig();
+
+            case "settings.saveGeneral":
+            {
+                AppConfig? config = parameters is { } element
+                    ? JsonSerializer.Deserialize<AppConfig>(element.GetRawText(), JsonOptions)
+                    : null;
+                if (config is null)
+                    return new OperationDto { Ok = false, Message = "缺少设置参数" };
+                OperationResult saved = CoreServices.Settings.SaveGeneral(config);
+                return new OperationDto { Ok = saved.Ok, Message = saved.DisplayMessage };
+            }
+
+            case "settings.saveHotkeys":
+            {
+                string show = GetString(parameters, "showWindowHotkey") ?? "";
+                OperationResult result = CoreServices.Settings.SaveHotkeys(show);
+                return new OperationDto { Ok = result.Ok, Message = result.DisplayMessage };
+            }
+
+            case "hotkeys.beginCapture":
+            {
+                _hotkeyCapture?.Dispose();
+                _hotkeyCapture = null;
+                var capture = new HotkeyCaptureService(OnHotkeyCaptured);
+                if (!capture.Start())
+                    return new OperationDto { Ok = false, Message = "无法安装键盘钩子，请重试" };
+                _hotkeyCapture = capture;
+                return new OperationDto { Ok = true, Message = "请按下组合键，Esc 取消" };
+            }
+
+            case "hotkeys.cancelCapture":
+            {
+                _hotkeyCapture?.Dispose();
+                _hotkeyCapture = null;
+                PostEvent("hotkeys.cancelled", new { });
+                return new OperationDto { Ok = true, Message = "已取消录制" };
+            }
+
+            case "sysinfo.get":
+            {
+                IReadOnlyList<SigxorToolbox.Core.SystemInfo.Models.SystemInfoGroup> groups =
+                    await Task.Run(() => new SystemInfoService().Collect());
+                return groups;
+            }
+
+            case "monitor.snapshot":
+                return await Task.Run(() => CoreServices.SystemMonitor.Collect());
+
+            case "monitor.stream.start":
+            {
+                // 界面只发一次开始指令，之后的快照都由宿主按间隔主动推送。
+                _monitorStream ??= new SystemMonitorStream(
+                    CoreServices.SystemMonitor, PostEventSafe);
+                _monitorStream.Start((int)GetLong(parameters, "intervalMs"));
+                return new OperationDto { Ok = true, Message = "已开始推送系统监控" };
+            }
+
+            case "monitor.stream.stop":
+                _monitorStream?.Stop();
+                return new OperationDto { Ok = true, Message = "已停止推送系统监控" };
+
+            case "monitor.settings.get":
+                return CoreServices.SystemMonitor.GetSettings();
+
+            case "monitor.settings.save":
+            {
+                SystemMonitorSettings? settings = parameters is { } element
+                    ? JsonSerializer.Deserialize<SystemMonitorSettings>(
+                        element.GetRawText(), JsonOptions)
+                    : null;
+                if (settings is null)
+                    return new OperationDto { Ok = false, Message = "缺少监控显示项" };
+
+                OperationResult result = CoreServices.SystemMonitor.SaveSettings(settings);
+                return new OperationDto { Ok = result.Ok, Message = result.DisplayMessage };
+            }
+
+            case "startup.get":
+                return CoreServices.Startup.GetEntries();
+
+            case "startup.add":
+            {
+                OperationResult result = CoreServices.Startup.Add(
+                    GetString(parameters, "name"),
+                    GetString(parameters, "command"));
+                return new OperationDto { Ok = result.Ok, Message = result.DisplayMessage };
+            }
+
+            case "startup.delete":
+            {
+                OperationResult result = CoreServices.Startup.Delete(GetString(parameters, "id") ?? "");
+                return new OperationDto { Ok = result.Ok, Message = result.DisplayMessage };
+            }
+
+            case "disk.scan":
+                _ = ScanDiskAsync();
+                return new OperationDto { Ok = true, Message = "开始扫描" };
+
+            case "disk.clean":
+            {
+                List<string> ids = GetStringArray(parameters, "ids");
+                long totalBytes = GetLong(parameters, "totalBytes");
+                int totalFiles = (int)GetLong(parameters, "totalFiles");
+                _ = CleanDiskAsync(ids, totalBytes, totalFiles);
+                return new OperationDto { Ok = true, Message = "开始清理" };
+            }
+
+            case "hosts.get":
+                return CoreServices.Utility.ReadHosts();
+
+            case "hosts.save":
+            {
+                OperationResult result = CoreServices.Utility.SaveHosts(GetString(parameters, "text") ?? "");
+                return new OperationDto { Ok = result.Ok, Message = result.DisplayMessage };
+            }
+
+            case "dialog.pickFiles":
+            {
+                string filter = GetString(parameters, "filter") ?? "所有文件|*.*";
+                string[]? paths = HostCallbacks.PickFiles?.Invoke(filter);
+                return new { paths = paths ?? [] };
+            }
+
+            case "dialog.pickFolder":
+            {
+                string? path = HostCallbacks.PickFolder?.Invoke();
+                return new { path };
+            }
+
+            case "dialog.saveFile":
+            {
+                string? path = HostCallbacks.SaveFile?.Invoke(
+                    GetString(parameters, "suggested") ?? "file.txt",
+                    GetString(parameters, "filter") ?? "所有文件|*.*");
+                return new { path };
+            }
+
+            case "clipboard.setText":
+            {
+                HostCallbacks.SetClipboardText?.Invoke(GetString(parameters, "text") ?? "");
+                return new OperationDto { Ok = true, Message = "已复制" };
+            }
+
+            case "app.restartElevated":
+            {
+                HostCallbacks.RestartElevated?.Invoke(true);
+                return new OperationDto { Ok = true, Message = "正在以管理员身份重启" };
+            }
+
+            case "filetools.scan":
+            {
+                string path = GetString(parameters, "path") ?? "";
+                _ = ScanFileLocksAsync(path);
+                return new OperationDto { Ok = true, Message = "开始检测占用" };
+            }
+
+            case "filetools.endProcess":
+            {
+                int processId = (int)GetLong(parameters, "processId");
+                OperationResult result = CoreServices.FileUnlock.EndProcess(
+                    processId,
+                    GetBool(parameters, "entireTree"));
+                return new OperationDto { Ok = result.Ok, Message = result.DisplayMessage };
+            }
+
+            case "filetools.shred":
+            {
+                List<string> paths = GetStringArray(parameters, "paths");
+                int passes = (int)GetLong(parameters, "passes", 3);
+                if (paths.Count == 0)
+                    return new OperationDto { Ok = false, Message = "请先添加要粉碎的文件或文件夹" };
+                _ = ShredFilesAsync(paths, passes);
+                return new OperationDto { Ok = true, Message = "开始粉碎" };
+            }
+
+            case "filetools.shred.cancel":
+            {
+                _shredCts?.Cancel();
+                return new OperationDto { Ok = true, Message = "正在取消粉碎" };
+            }
+
+            case "contextmenu.status":
+            {
+                ContextMenuService service = CoreServices.ContextMenu;
+                return new
+                {
+                    isWindows11 = service.IsWindows11,
+                    isClassic = service.IsWin11MenuDisabled,
+                    win11Status = service.Win11StatusText,
+                    isAdmin = service.IsAdmin(),
+                    summary = service.GetStatusSummary(),
+                    configPath = ContextMenuService.ConfigFilePath,
+                    backupDir = Path.Combine(ContextMenuService.UserDataDirectory, "backups"),
+                };
+            }
+
+            case "contextmenu.system.list":
+                return CoreServices.ContextMenu.GetSystemEntries();
+
+            case "contextmenu.system.toggle":
+            {
+                SystemContextMenuItem? item = parameters is JsonElement element
+                    && element.TryGetProperty("item", out JsonElement itemElement)
+                    ? JsonSerializer.Deserialize<SystemContextMenuItem>(itemElement.GetRawText(), JsonOptions)
+                    : null;
+                if (item is null)
+                    return new OperationDto { Ok = false, Message = "缺少菜单项" };
+                bool enabled = GetBool(parameters, "enabled");
+                OperationResult result = await Task.Run(
+                    () => CoreServices.ContextMenu.SetSystemEntryEnabled(item, enabled));
+                return new OperationDto { Ok = result.Ok, Message = result.DisplayMessage };
+            }
+
+            case "contextmenu.system.delete":
+            {
+                SystemContextMenuItem? item = parameters is JsonElement element
+                    && element.TryGetProperty("item", out JsonElement itemElement)
+                    ? JsonSerializer.Deserialize<SystemContextMenuItem>(itemElement.GetRawText(), JsonOptions)
+                    : null;
+                if (item is null)
+                    return new OperationDto { Ok = false, Message = "缺少菜单项" };
+                OperationResult result = await Task.Run(
+                    () => CoreServices.ContextMenu.DeleteSystemEntry(item));
+                return new OperationDto { Ok = result.Ok, Message = result.DisplayMessage };
+            }
+
+            case "contextmenu.custom.list":
+            {
+                ContextMenuService service = CoreServices.ContextMenu;
+                var items = service.GetEntries()
+                    .Select((entry, index) => new
+                    {
+                        index,
+                        name = entry.Name,
+                        root = entry.Root,
+                        path = entry.Path,
+                        forFiles = entry.ForFiles,
+                        forDirectories = entry.ForDirectories,
+                        forDirectoryBackground = entry.ForDirectoryBackground,
+                        forDesktop = entry.ForDesktop,
+                        scopeText = entry.ScopeText,
+                        enabled = service.IsEntryEnabled(entry),
+                    })
+                    .ToList();
+
+                return new
+                {
+                    configPath = ContextMenuService.ConfigFilePath,
+                    backupDir = Path.Combine(ContextMenuService.UserDataDirectory, "backups"),
+                    isAdmin = service.IsAdmin(),
+                    items,
+                };
+            }
+
+            case "contextmenu.custom.save":
+            {
+                ContextMenuEntry? entry = parameters is JsonElement element
+                    && element.TryGetProperty("entry", out JsonElement entryElement)
+                    ? JsonSerializer.Deserialize<ContextMenuEntry>(entryElement.GetRawText(), JsonOptions)
+                    : null;
+                if (entry is null)
+                    return new OperationDto { Ok = false, Message = "缺少菜单配置" };
+
+                int index = (int)GetLong(parameters, "index", -1);
+                bool apply = GetBool(parameters, "apply");
+                ContextMenuService service = CoreServices.ContextMenu;
+
+                if (string.IsNullOrWhiteSpace(entry.Root))
+                    entry.Root = service.GenerateUniqueRoot(entry.Name);
+
+                ContextMenuEntry? previous = index >= 0
+                    ? service.GetEntries().ElementAtOrDefault(index)
+                    : null;
+                if (previous is not null
+                    && !string.Equals(previous.Root, entry.Root, StringComparison.OrdinalIgnoreCase))
+                {
+                    await Task.Run(() => service.RemoveEntryFromSystem(previous));
+                }
+
+                OperationResult saved = service.SaveEntry(entry, index >= 0 ? index : null);
+                if (!saved.Ok)
+                    return new OperationDto { Ok = false, Message = saved.DisplayMessage };
+
+                if (!apply)
+                    return new OperationDto { Ok = true, Message = "配置已保存（未写入注册表）" };
+
+                OperationResult applied = await Task.Run(() => service.ApplyEntry(entry));
+                return new OperationDto { Ok = applied.Ok, Message = applied.DisplayMessage };
+            }
+
+            case "contextmenu.custom.delete":
+            {
+                int index = (int)GetLong(parameters, "index", -1);
+                ContextMenuService service = CoreServices.ContextMenu;
+                IReadOnlyList<ContextMenuEntry> entries = service.GetEntries();
+                if (index < 0 || index >= entries.Count)
+                    return new OperationDto { Ok = false, Message = "找不到要删除的配置" };
+
+                ContextMenuEntry entry = entries[index];
+                OperationResult removed = await Task.Run(() => service.RemoveEntryFromSystem(entry));
+                OperationResult deleted = service.DeleteEntry(index);
+                string message = deleted.Ok
+                    ? (removed.Ok ? "已删除并从注册表移除" : $"配置已删除，注册表移除失败：{removed.DisplayMessage}")
+                    : deleted.DisplayMessage;
+                return new OperationDto { Ok = deleted.Ok, Message = message };
+            }
+
+            case "contextmenu.win11":
+            {
+                bool classic = GetBool(parameters, "classic");
+                OperationResult result = await Task.Run(
+                    () => CoreServices.ContextMenu.SetWin11ClassicMenu(classic));
+                return new OperationDto { Ok = result.Ok, Message = result.DisplayMessage };
+            }
+
+            case "contextmenu.backups":
+            {
+                string directory = Path.Combine(ContextMenuService.UserDataDirectory, "backups");
+                Directory.CreateDirectory(directory);
+                Process.Start(new ProcessStartInfo("explorer.exe", $"\"{directory}\"") { UseShellExecute = true });
+                return new OperationDto { Ok = true, Message = "已打开备份目录" };
+            }
+
+            case "process.snapshot":
+            {
+                string sort = GetString(parameters, "sort") ?? "cpu";
+                ProcessSnapshotView snapshot = await Task.Run(
+                    () => CoreServices.Processes.GetSnapshot(sort));
+                return snapshot;
+            }
+
+            case "process.kill":
+            {
+                OperationResult result = CoreServices.Processes.Kill(
+                    (int)GetLong(parameters, "pid"),
+                    GetBool(parameters, "entireTree"));
+                return new OperationDto { Ok = result.Ok, Message = result.DisplayMessage };
+            }
+
+            case "process.openFolder":
+            {
+                OperationResult result = CoreServices.Processes.OpenFolder((int)GetLong(parameters, "pid"));
+                return new OperationDto { Ok = result.Ok, Message = result.DisplayMessage };
+            }
+
+            case "service.snapshot":
+            {
+                ServiceSnapshot snapshot = await Task.Run(
+                    () => CoreServices.WindowsServices.GetSnapshot());
+                return snapshot;
+            }
+
+            case "service.start":
+            case "service.stop":
+            case "service.restart":
+            case "service.pause":
+            case "service.continue":
+            {
+                string name = GetString(parameters, "name") ?? "";
+                string action = method;
+                OperationResult result = await Task.Run(() => action switch
+                {
+                    "service.start" => CoreServices.WindowsServices.Start(name),
+                    "service.stop" => CoreServices.WindowsServices.Stop(name),
+                    "service.restart" => CoreServices.WindowsServices.Restart(name),
+                    "service.pause" => CoreServices.WindowsServices.Pause(name),
+                    _ => CoreServices.WindowsServices.Continue(name),
+                });
+                return new OperationDto { Ok = result.Ok, Message = result.DisplayMessage };
+            }
+
+            case "service.setStartup":
+            {
+                string name = GetString(parameters, "name") ?? "";
+                int mode = (int)GetLong(parameters, "mode");
+                OperationResult result = await Task.Run(
+                    () => CoreServices.WindowsServices.SetStartupType(
+                        name, (ServiceStartupMode)Math.Clamp(mode, 0, 3)));
+                return new OperationDto { Ok = result.Ok, Message = result.DisplayMessage };
+            }
+
+            case "service.restartElevated":
+            {
+                OperationResult result = CoreServices.WindowsServices.RestartElevated(
+                    GetBool(parameters, "asAdmin"));
+                return new OperationDto { Ok = result.Ok, Message = result.DisplayMessage };
+            }
+
+            case "network.snapshot":
+            {
+                NetworkSnapshotView snapshot = await Task.Run(
+                    () => CoreServices.Network.GetSnapshot(GetBool(parameters, "sortByTraffic", true)));
+                return snapshot;
+            }
+
+            case "network.ports":
+            {
+                IReadOnlyList<PortRowView> ports = await Task.Run(
+                    () => CoreServices.Network.GetPorts());
+                return ports;
+            }
+
+            case "network.killPort":
+            {
+                OperationResult result = CoreServices.Network.KillPortProcess((int)GetLong(parameters, "pid"));
+                return new OperationDto { Ok = result.Ok, Message = result.DisplayMessage };
+            }
+
+            case "network.portDetail":
+            {
+                PortRowView? row = parameters is JsonElement element
+                    && element.TryGetProperty("row", out JsonElement rowElement)
+                    ? JsonSerializer.Deserialize<PortRowView>(rowElement.GetRawText(), JsonOptions)
+                    : null;
+                if (row is null)
+                    return new OperationDto { Ok = false, Message = "缺少端口行" };
+                ProcessDetailInfo detail = await Task.Run(
+                    () => CoreServices.Network.GetPortProcessDetail(row));
+                return detail;
+            }
+
+            case "network.speedStatus":
+                return CoreServices.Network.GetSpeedTestStatus();
+
+            case "network.speedStart":
+            {
+                OperationResult result = CoreServices.Network.StartSpeedTest();
+                return new OperationDto { Ok = result.Ok, Message = result.DisplayMessage };
+            }
+
+            case "network.speedCancel":
+                CoreServices.Network.CancelSpeedTest();
+                return new OperationDto { Ok = true, Message = "正在取消测速" };
+
+            case "devenv.list":
+                return CoreServices.SigxorToolboxServices.GetServices();
+
+            case "devenv.getConfig":
+            {
+                string id = GetString(parameters, "id") ?? "";
+                return CoreServices.SigxorToolboxServices.GetConfig(id);
+            }
+
+            case "devenv.save":
+            {
+                DevServiceConfig? config = parameters is JsonElement element
+                    && element.TryGetProperty("config", out JsonElement configElement)
+                    ? JsonSerializer.Deserialize<DevServiceConfig>(configElement.GetRawText(), JsonOptions)
+                    : null;
+                if (config is null)
+                    return new OperationDto { Ok = false, Message = "缺少服务配置" };
+                OperationResult result = CoreServices.SigxorToolboxServices.Save(config);
+                return new OperationDto { Ok = result.Ok, Message = result.DisplayMessage };
+            }
+
+            case "devenv.remove":
+            {
+                OperationResult result = CoreServices.SigxorToolboxServices.Remove(GetString(parameters, "id") ?? "");
+                return new OperationDto { Ok = result.Ok, Message = result.DisplayMessage };
+            }
+
+            case "devenv.start":
+            case "devenv.stop":
+            {
+                string id = GetString(parameters, "id") ?? "";
+                string action = method;
+                OperationResult result = await Task.Run(() =>
+                    action == "devenv.start"
+                        ? CoreServices.SigxorToolboxServices.Start(id)
+                        : CoreServices.SigxorToolboxServices.Stop(id));
+                return new OperationDto { Ok = result.Ok, Message = result.DisplayMessage };
+            }
+
+            case "devenv.log":
+                return new { text = CoreServices.SigxorToolboxServices.GetLogText(GetString(parameters, "id") ?? "") };
+
+            case "devenv.clearLog":
+                CoreServices.SigxorToolboxServices.ClearLog(GetString(parameters, "id") ?? "");
+                return new OperationDto { Ok = true, Message = "已清空日志" };
+
+            case "devenv.openLogs":
+            {
+                OperationResult result = CoreServices.SigxorToolboxServices.OpenLogsDirectory();
+                return new OperationDto { Ok = result.Ok, Message = result.DisplayMessage };
+            }
+
+            case "devenv.openWorkingDir":
+            {
+                OperationResult result = CoreServices.SigxorToolboxServices.OpenWorkingDirectory(
+                    GetString(parameters, "id") ?? "");
+                return new OperationDto { Ok = result.Ok, Message = result.DisplayMessage };
+            }
+
+            case "lava.processes":
+                return CoreServices.Lava.GetProcesses();
+
+            case "lava.start":
+            case "lava.stop":
+            {
+                string name = GetString(parameters, "name") ?? "";
+                string action = method;
+                OperationResult result = await (action == "lava.start"
+                    ? CoreServices.Lava.StartProcessAsync(name)
+                    : CoreServices.Lava.StopProcessAsync(name));
+                return new OperationDto { Ok = result.Ok, Message = result.DisplayMessage };
+            }
+
+            case "lava.catalog":
+                return CoreServices.Lava.GetSoftwareCatalog();
+
+            case "lava.downloads":
+                return CoreServices.Lava.GetDownloads();
+
+            case "lava.startDownload":
+            {
+                OperationResult result = await CoreServices.Lava.StartDownloadAsync(
+                    GetString(parameters, "url"),
+                    GetString(parameters, "fileName"),
+                    GetString(parameters, "softwareName") ?? "software",
+                    GetString(parameters, "version") ?? "");
+                return new OperationDto { Ok = result.Ok, Message = result.DisplayMessage };
+            }
+
+            case "lava.cancelDownload":
+            {
+                CoreServices.Lava.CancelDownload(GetString(parameters, "id") ?? "");
+                return new OperationDto { Ok = true, Message = "已取消下载" };
+            }
+
+            case "lava.clearDownloads":
+            {
+                string mode = (GetString(parameters, "mode") ?? "completed").ToLowerInvariant();
+                if (mode == "failed") CoreServices.Lava.ClearFailedDownloads();
+                else if (mode == "all") CoreServices.Lava.ClearAllDownloads();
+                else CoreServices.Lava.ClearCompletedDownloads();
+                return new OperationDto { Ok = true, Message = "已清理下载记录" };
+            }
+
+            case "lava.openDownloaded":
+            {
+                OperationResult result = CoreServices.Lava.OpenDownloadedFile(GetString(parameters, "id") ?? "");
+                return new OperationDto { Ok = result.Ok, Message = result.DisplayMessage };
+            }
+
+            case "lava.mirrors":
+                return await CoreServices.Lava.GetMirrorsAsync(GetString(parameters, "tool"));
+
+            case "lava.testMirrors":
+            {
+                (OperationResult operation, MirrorTestResult? test) =
+                    await CoreServices.Lava.TestMirrorsAsync(GetString(parameters, "tool"));
+                return new { ok = operation.Ok, message = operation.DisplayMessage, test };
+            }
+
+            case "lava.configureMirror":
+            {
+                OperationResult result = await CoreServices.Lava.ConfigureMirrorAsync(
+                    GetString(parameters, "tool"),
+                    GetString(parameters, "key"));
+                return new OperationDto { Ok = result.Ok, Message = result.DisplayMessage };
+            }
+
+            case "lava.scan":
+                return await CoreServices.Lava.ScanAsync();
+
+            case "lava.openApps":
+                return ToOperation(CoreServices.Lava.OpenAppsDirectory());
+            case "lava.openDataRoot":
+                return ToOperation(CoreServices.Lava.OpenDataRoot());
+            case "lava.openMirrorsConfig":
+                return ToOperation(CoreServices.Lava.OpenMirrorsConfigFile());
+            case "lava.openCache":
+                return ToOperation(CoreServices.Lava.OpenCacheDirectory());
+            case "lava.openEnvironmentVariables":
+                return ToOperation(CoreServices.Lava.OpenEnvironmentVariables());
+
+            case "netrepair.diagnose":
+                _ = DiagnoseNetworkAsync();
+                return new OperationDto { Ok = true, Message = "开始诊断" };
+
+            case "netrepair.adapters":
+                return CoreServices.NetworkRepair.GetAdapters();
+
+            case "netrepair.dns":
+                return CoreServices.NetworkRepair.GetDnsServers();
+
+            case "netrepair.proxy":
+                return CoreServices.NetworkRepair.GetProxy();
+
+            case "netrepair.hosts":
+                return CoreServices.NetworkRepair.GetHosts();
+
+            case "netrepair.history":
+                return CoreServices.NetworkRepair.GetHistory();
+
+            case "netrepair.clearHistory":
+                CoreServices.NetworkRepair.ClearHistory();
+                return new OperationDto { Ok = true, Message = "已清除修复历史" };
+
+            case "netrepair.applyFix":
+                _ = ApplyNetworkFixAsync(
+                    GetString(parameters, "fixId") ?? "",
+                    GetString(parameters, "adapterName"),
+                    GetString(parameters, "primaryDns"),
+                    GetString(parameters, "secondaryDns"));
+                return new OperationDto { Ok = true, Message = "开始修复" };
+
+            case "netrepair.fullRepair":
+                _ = ApplyNetworkFixAsync("full-repair", null, null, null);
+                return new OperationDto { Ok = true, Message = "开始一键修复" };
+
+            case "netrepair.connectivity":
+                return await CoreServices.NetworkRepair.TestConnectivityAsync(
+                    GetString(parameters, "target") ?? "www.baidu.com");
+
+            case "wifi.scan":
+            {
+                WifiScanResult result = await WifiPasswordService.ScanAsync();
+                return new
+                {
+                    ok = result.Ok,
+                    error = result.Error,
+                    elevated = result.Elevated,
+                    profiles = result.Profiles,
+                };
+            }
+
+            case "files.list":
+            {
+                string path = GetString(parameters, "path") ?? "";
+                string filter = GetString(parameters, "kind") ?? "all";
+                if (!Directory.Exists(path))
+                    return new { ok = false, error = "文件夹不存在", entries = Array.Empty<object>() };
+
+                var entries = new List<FileEntry>();
+                int skipped = 0;
+                try
+                {
+                    foreach (string file in Directory.EnumerateFiles(path))
+                    {
+                        try
+                        {
+                            ContentKind kind = FileTypeDetector.ByExtension(Path.GetExtension(file));
+                            if (!MatchesFileKind(filter, kind))
+                                continue;
+                            var info = new FileInfo(file);
+                            entries.Add(new FileEntry
+                            {
+                                Name = info.Name,
+                                FullPath = info.FullName,
+                                Length = info.Length,
+                                LastWriteTime = info.LastWriteTime,
+                                Kind = kind,
+                            });
+                            if (entries.Count >= 3000)
+                                break;
+                        }
+                        catch
+                        {
+                            skipped++;
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    return new { ok = false, error = ex.Message, entries = Array.Empty<object>() };
+                }
+
+                var ordered = entries
+                    .OrderBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase)
+                    .Select(entry => new
+                    {
+                        name = entry.Name,
+                        fullPath = entry.FullPath,
+                        size = entry.Length,
+                        sizeText = entry.SizeText,
+                        modified = entry.LastWriteTime.ToString("yyyy-MM-dd HH:mm:ss"),
+                        kind = entry.Kind.ToString(),
+                        kindText = entry.KindText,
+                    })
+                    .ToList();
+                return new
+                {
+                    ok = true,
+                    path = Path.GetFullPath(path),
+                    directory = Path.GetDirectoryName(Path.GetFullPath(path)) ?? "",
+                    entries = ordered,
+                    skipped,
+                };
+            }
+
+            case "files.url":
+            {
+                string path = GetString(parameters, "path") ?? "";
+                if (!File.Exists(path))
+                    return new { ok = false, error = "文件不存在", url = (string?)null };
+                _window.FileServer?.Authorize(path);
+                return new
+                {
+                    ok = true,
+                    url = "https://files.local/get?path=" + Uri.EscapeDataString(path),
+                };
+            }
+
+            case "text.read":
+            {
+                string path = GetString(parameters, "path") ?? "";
+                return NoteTextService.Read(path);
+            }
+
+            case "files.writeText":
+            {
+                string path = GetString(parameters, "path") ?? "";
+                string text = GetString(parameters, "text") ?? "";
+                string encoding = GetString(parameters, "encoding") ?? "UTF-8";
+                string lineEnding = GetString(parameters, "lineEnding") ?? "CRLF";
+                (bool Ok, string Error) saved = NoteTextService.Write(path, text, encoding, lineEnding);
+                return new OperationDto { Ok = saved.Ok, Message = saved.Error };
+            }
+
+            case "update.check":
+            {
+                OperationResult result = await CoreServices.Update.CheckAsync();
+                UpdateStatusView status = CoreServices.Update.GetStatus();
+                return new
+                {
+                    ok = result.Ok,
+                    message = result.DisplayMessage,
+                    currentVersion = status.CurrentVersion,
+                    pendingVersion = status.PendingVersion,
+                    canUpdate = status.CanUpdate,
+                };
+            }
+
+            case "update.status":
+                return CoreServices.Update.GetStatus();
+
+            case "update.download":
+            {
+                OperationResult result = CoreServices.Update.StartDownload();
+                return new OperationDto { Ok = result.Ok, Message = result.DisplayMessage };
+            }
+
+            case "update.apply":
+            {
+                OperationResult result = CoreServices.Update.ApplyAndRestart();
+                return new OperationDto { Ok = result.Ok, Message = result.DisplayMessage };
+            }
+
+            case "shell.openUrl":
+            {
+                string url = GetString(parameters, "url") ?? "";
+                if (!Uri.TryCreate(url, UriKind.Absolute, out Uri? target)
+                    || target.Scheme is not ("http" or "https"))
+                    return new OperationDto { Ok = false, Message = "只允许打开 http/https 链接" };
+                Process.Start(new ProcessStartInfo(target.AbsoluteUri) { UseShellExecute = true });
+                return new OperationDto { Ok = true, Message = "已在默认浏览器打开" };
+            }
+
+            case "shell.openFolder":
+            {
+                string path = GetString(parameters, "path") ?? "";
+                if (!Directory.Exists(path))
+                    return new OperationDto { Ok = false, Message = "文件夹不存在" };
+                Process.Start(new ProcessStartInfo("explorer.exe", $"\"{path}\"") { UseShellExecute = true });
+                return new OperationDto { Ok = true, Message = "已在资源管理器中打开" };
+            }
+
+            case "shell.openLogs":
+            {
+                string dir = SigxorToolbox.Core.AppPaths.LocalDataDirectory;
+                Directory.CreateDirectory(dir);
+                Process.Start(new ProcessStartInfo("explorer.exe", $"\"{dir}\"") { UseShellExecute = true });
+                return new OperationDto { Ok = true, Message = "已打开日志目录" };
+            }
+
+            case "tool.open":
+            {
+                string id = GetString(parameters, "id") ?? "";
+                if (string.IsNullOrWhiteSpace(id))
+                    return new OperationDto { Ok = false, Message = "缺少工具 id" };
+                if (MigratedToolRoutes.TryGetValue(id, out string? route))
+                {
+                    _window.SetRoute(route);
+                    return new OperationDto { Ok = true, Message = "已切换到工具页面" };
+                }
+                return new OperationDto { Ok = false, Message = $"未知工具：{id}" };
+            }
+
+            case "system.run":
+            {
+                string key = GetString(parameters, "key") ?? "";
+                if (string.IsNullOrWhiteSpace(key))
+                    return new OperationDto { Ok = false, Message = "缺少系统工具 key" };
+                OperationResult result = CoreServices.Shortcuts.RunSystemTool(key);
+                return new OperationDto { Ok = result.Ok, Message = result.DisplayMessage };
+            }
+
+            case "log.error":
+            {
+                string message = GetString(parameters, "message") ?? "unknown";
+                string? stack = GetString(parameters, "stack");
+                string? source = GetString(parameters, "source");
+                LogError($"{message}{Environment.NewLine}{stack}", source ?? "WebUI");
+                return new { ok = true };
+            }
+
+            default:
+                throw new InvalidOperationException($"未知 bridge 方法：{method}");
+        }
+    }
+
+    private static bool MatchesFileKind(string filter, ContentKind kind) => filter.ToLowerInvariant() switch
+    {
+        "image" => kind is ContentKind.Image or ContentKind.Svg,
+        "audio" => kind is ContentKind.Audio,
+        "video" => kind is ContentKind.Video,
+        "text" => kind is ContentKind.Text or ContentKind.Code
+            or ContentKind.Markdown or ContentKind.Csv or ContentKind.WebPage,
+        _ => true,
+    };
+
+    private WebShellInfoDto BuildInfo()
+    {
+        string version = typeof(SigxorToolbox.Host.App).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
+        string runtime;
+        try
+        {
+            runtime = "WebView2 " + (CoreWebView2Environment.GetAvailableBrowserVersionString() ?? "unknown");
+        }
+        catch
+        {
+            runtime = "WebView2 unknown";
+        }
+
+        return new WebShellInfoDto
+        {
+            Version = version,
+            Theme = ThemeManager.IsDark ? "dark" : "light",
+            Dark = ThemeManager.IsDark,
+            Runtime = runtime,
+            WebUi = "P0",
+        };
+    }
+
+    private static object ThemeResult() => new
+    {
+        dark = ThemeManager.IsDark,
+        theme = ThemeManager.IsDark ? "dark" : "light",
+    };
+
+    private CatalogDto BuildCatalog()
+    {
+        Dictionary<string, string> tools = ToolCatalog.Tools
+            .ToDictionary(tool => tool.Id, tool => tool.Title, StringComparer.OrdinalIgnoreCase);
+
+        return new CatalogDto
+        {
+            Groups =
+            [
+                .. ToolCatalog.Groups.Select(group => BuildDefinitionGroup(group, tools)),
+                BuildSystemGroup(),
+            ],
+            ToolCount = tools.Count,
+            GeneratedAt = DateTimeOffset.Now.ToString("O"),
+        };
+    }
+
+    private CatalogGroupDto BuildSystemGroup()
+    {
+        List<ToolInfo> tools = CoreServices.Shortcuts.GetSystemTools().ToList();
+        List<CatalogCategoryDto> categories = tools
+            .GroupBy(tool => tool.Category, StringComparer.OrdinalIgnoreCase)
+            .Select(group => new CatalogCategoryDto
+            {
+                Name = group.Key,
+                Items = group.Select(tool => new CatalogItemDto
+                {
+                    Id = tool.Key,
+                    Title = tool.Name,
+                    Category = tool.Category,
+                    Description = tool.Description,
+                    Glyph = "",
+                    IconUrl = ResolveIconUrl(tool.IconPath),
+                    Color = CategoryColors.GetValueOrDefault(tool.Category, "#2563EB"),
+                    Action = MigratedSystemToolRoutes.TryGetValue(tool.Key, out string? route) ? "route" : "system",
+                    Route = MigratedSystemToolRoutes.GetValueOrDefault(tool.Key),
+                }).ToList(),
+            })
+            .ToList();
+
+        return new CatalogGroupDto
+        {
+            Id = "system",
+            Title = "系统工具",
+            InMenu = true,
+            Categories = categories,
+        };
+    }
+
+    /// <summary>系统工具图标经 files.local 提供，先把文件登记到白名单再返回 URL。</summary>
+    private string? ResolveIconUrl(string? iconPath)
+    {
+        if (string.IsNullOrWhiteSpace(iconPath) || !File.Exists(iconPath))
+            return null;
+
+        _window.FileServer?.Authorize(iconPath);
+        return "https://files.local/get?path=" + Uri.EscapeDataString(iconPath);
+    }
+
+    private static CatalogGroupDto BuildDefinitionGroup(
+        ToolGroupDefinition definitionGroup,
+        IReadOnlyDictionary<string, string> tools)
+    {
+        List<CatalogCategoryDto> categories = definitionGroup.Items
+            .GroupBy(definition => definition.Category, StringComparer.OrdinalIgnoreCase)
+            .Select(group => new CatalogCategoryDto
+            {
+                Name = group.Key,
+                Items = group.Select(definition => new CatalogItemDto
+                {
+                    Id = definition.Key,
+                    Title = definition.Name,
+                    Category = definition.Category,
+                    Description = definition.Description,
+                    Glyph = definition.Glyph,
+                    Color = definition.Color,
+                    Action = MigratedToolRoutes.TryGetValue(definition.Key, out string? route)
+                        ? "route"
+                        : tools.ContainsKey(definition.Key) ? "tool" : "placeholder",
+                    Route = MigratedToolRoutes.GetValueOrDefault(definition.Key),
+                }).ToList(),
+            })
+            .ToList();
+
+        return new CatalogGroupDto
+        {
+            Id = definitionGroup.Id,
+            Title = definitionGroup.Title,
+            InMenu = definitionGroup.ShowInMenu,
+            Categories = categories,
+        };
+    }
+
+    private void OnHotkeyCaptured(HotkeyCaptureResult result)
+    {
+        _hotkeyCapture = null;
+        if (result.Success)
+        {
+            PostEvent("hotkeys.captured", new { hotkey = result.Hotkey });
+        }
+        else if (result.Cancelled)
+        {
+            PostEvent("hotkeys.cancelled", new { });
+        }
+        else
+        {
+            PostEvent("hotkeys.captureError", new { message = result.Error ?? "快捷键无效" });
+        }
+    }
+
+    private async Task DiagnoseNetworkAsync()
+    {
+        try
+        {
+            var progress = new Progress<string>(message =>
+                PostEventSafe("netrepair.progress", new { message }));
+            DiagnosticReport report = await CoreServices.NetworkRepair.DiagnoseAsync(progress);
+            PostEventSafe("netrepair.diagnose.done", report);
+        }
+        catch (Exception ex)
+        {
+            PostEventSafe("netrepair.diagnose.done", new { error = ex.Message });
+        }
+    }
+
+    private async Task ApplyNetworkFixAsync(
+        string fixId,
+        string? adapterName,
+        string? primaryDns,
+        string? secondaryDns)
+    {
+        try
+        {
+            RepairOutcome outcome = await CoreServices.NetworkRepair.ApplyFixAsync(
+                fixId, adapterName, primaryDns, secondaryDns);
+            PostEventSafe("netrepair.fix.done", outcome);
+        }
+        catch (Exception ex)
+        {
+            PostEventSafe("netrepair.fix.done", new
+            {
+                title = "修复",
+                succeeded = false,
+                summary = ex.Message,
+                requiresRestart = false,
+                actions = Array.Empty<object>(),
+            });
+        }
+    }
+
+    private static OperationDto ToOperation(OperationResult result) =>
+        new() { Ok = result.Ok, Message = result.DisplayMessage };
+
+    private void PostEventSafe(string name, object payload)
+    {
+        if (UiDispatcher.CheckAccess())
+        {
+            PostEvent(name, payload);
+            return;
+        }
+
+        UiDispatcher.Post(() => PostEvent(name, payload));
+    }
+
+    private void OnThemeChanged(bool dark)
+    {
+        PostEvent("theme.changed", new { dark, theme = dark ? "dark" : "light" });
+    }
+
+    private void PostResult(long id, object? result)
+    {
+        if (_disposed) return;
+        try
+        {
+            _core.PostWebMessageAsJson(JsonSerializer.Serialize(new { id, result }, JsonOptions));
+        }
+        catch
+        {
+            // 页面已销毁
+        }
+    }
+
+    private void PostError(long id, string code, string message)
+    {
+        if (_disposed) return;
+        try
+        {
+            _core.PostWebMessageAsJson(JsonSerializer.Serialize(new
+            {
+                id,
+                error = new { code, message },
+            }, JsonOptions));
+        }
+        catch
+        {
+            // ignore
+        }
+    }
+
+    private static bool IsTrustedOrigin(string? source)
+    {
+        if (string.IsNullOrEmpty(source))
+            return false;
+        if (source.StartsWith(AppOrigin, StringComparison.OrdinalIgnoreCase))
+            return true;
+        string? devUrl = Environment.GetEnvironmentVariable("SIGXORTOOLBOX_WEBUI_URL");
+        return !string.IsNullOrWhiteSpace(devUrl)
+            && source.StartsWith(devUrl.TrimEnd('/'), StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string? GetString(JsonElement? parameters, string name)
+    {
+        if (parameters is not JsonElement element
+            || element.ValueKind != JsonValueKind.Object
+            || !element.TryGetProperty(name, out JsonElement value))
+            return null;
+        return value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+    }
+
+    private static bool GetBool(JsonElement? parameters, string name, bool fallback = false)
+    {
+        if (parameters is not JsonElement element
+            || element.ValueKind != JsonValueKind.Object
+            || !element.TryGetProperty(name, out JsonElement value))
+            return fallback;
+        return value.ValueKind == JsonValueKind.True
+            || (value.ValueKind == JsonValueKind.String
+                && bool.TryParse(value.GetString(), out bool parsed)
+                && parsed);
+    }
+
+    private static long GetLong(JsonElement? parameters, string name, long fallback = 0)
+    {
+        if (parameters is not JsonElement element
+            || element.ValueKind != JsonValueKind.Object
+            || !element.TryGetProperty(name, out JsonElement value))
+            return fallback;
+
+        if (value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out long number))
+            return number;
+        if (value.ValueKind == JsonValueKind.String
+            && long.TryParse(value.GetString(), out number))
+            return number;
+        return fallback;
+    }
+
+    private static List<string> GetStringArray(JsonElement? parameters, string name)
+    {
+        if (parameters is not JsonElement element
+            || element.ValueKind != JsonValueKind.Object
+            || !element.TryGetProperty(name, out JsonElement value)
+            || value.ValueKind != JsonValueKind.Array)
+            return [];
+
+        return value.EnumerateArray()
+            .Where(item => item.ValueKind == JsonValueKind.String)
+            .Select(item => item.GetString() ?? "")
+            .Where(item => item.Length > 0)
+            .ToList();
+    }
+
+    private async Task ScanFileLocksAsync(string path)
+    {
+        try
+        {
+            (OperationResult result, FileLockScanResult? scan) = await Task.Run(
+                () => CoreServices.FileUnlock.Scan(path));
+
+            object[] processes = scan is null
+                ? []
+                : scan.Processes.Select(process => (object)new
+                {
+                    processId = process.ProcessId,
+                    name = process.Name,
+                    executablePath = process.ExecutablePath,
+                    appTypeText = process.AppTypeText,
+                    isService = process.IsService,
+                    isCritical = process.IsCritical,
+                    isCurrentProcess = process.IsCurrentProcess,
+                    canEnd = process.CanEnd,
+                    startTimeText = process.StartTimeText,
+                    pathText = process.PathText,
+                }).ToArray();
+
+            PostEventSafe("filetools.scan.done", new
+            {
+                ok = result.Ok,
+                message = result.DisplayMessage,
+                elevated = ElevationHelper.IsAdministrator(),
+                processes,
+                warnings = scan?.Warnings.ToArray() ?? [],
+                registeredFileCount = scan?.RegisteredFileCount ?? 0,
+                truncated = scan?.Truncated ?? false,
+            });
+        }
+        catch (Exception ex)
+        {
+            PostEventSafe("filetools.scan.done", new { ok = false, message = ex.Message });
+        }
+    }
+
+    private async Task ShredFilesAsync(IReadOnlyList<string> paths, int passes)
+    {
+        _shredCts?.Dispose();
+        var cts = new CancellationTokenSource();
+        _shredCts = cts;
+
+        try
+        {
+            var progress = new Progress<ShredProgress>(item =>
+                PostEventSafe("filetools.shred.progress", new
+                {
+                    percent = item.Percent,
+                    currentPath = item.CurrentPath,
+                    fileIndex = item.FileIndex,
+                    fileCount = item.FileCount,
+                    pass = item.Pass,
+                    passes = item.Passes,
+                }));
+
+            var options = new ShredOptions
+            {
+                Passes = Math.Clamp(passes, 1, 35),
+                DeleteAfterShred = true,
+                RandomizeName = true,
+            };
+
+            ShredResult result = await CoreServices.FileShred.ShredAsync(
+                paths, options, progress, cts.Token);
+
+            PostEventSafe("filetools.shred.done", new
+            {
+                ok = result.Ok,
+                canceled = result.Canceled,
+                totalFiles = result.TotalFiles,
+                shreddedFiles = result.ShreddedFiles,
+                failedFiles = result.FailedFiles,
+                removedDirectories = result.RemovedDirectories,
+                overwrittenBytes = result.OverwrittenBytes,
+                fatalError = result.FatalError,
+                failures = result.Failures.Select(failure => new
+                {
+                    path = failure.Path,
+                    error = failure.Error,
+                }).ToArray(),
+                warnings = result.Warnings.ToArray(),
+            });
+        }
+        catch (Exception ex)
+        {
+            PostEventSafe("filetools.shred.done", new { ok = false, message = ex.Message });
+        }
+        finally
+        {
+            if (ReferenceEquals(_shredCts, cts))
+                _shredCts = null;
+            cts.Dispose();
+        }
+    }
+
+    private async Task ScanDiskAsync()
+    {
+        try
+        {
+            IReadOnlyList<CleanupTargetDefinition> definitions = CoreServices.DiskCleanup.GetTargets();
+            DiskSpaceInfo space = CoreServices.DiskCleanup.GetDriveSpace();
+            CleanupScanResult scan = await Task.Run(() => CoreServices.DiskCleanup.Scan(definitions));
+            PostEventSafe("disk.scan.done", BuildDiskScan(space, scan));
+        }
+        catch (Exception ex)
+        {
+            PostEventSafe("disk.scan.done", new { ok = false, message = ex.Message });
+        }
+    }
+
+    private static object BuildDiskScan(DiskSpaceInfo space, CleanupScanResult scan) => new
+    {
+        ok = true,
+        elapsedMs = scan.Elapsed.TotalMilliseconds,
+        totalBytes = scan.TotalBytes,
+        totalFiles = scan.TotalFiles,
+        warnings = scan.Warnings,
+        elevated = ElevationHelper.IsAdministrator(),
+        drive = new
+        {
+            available = space.Available,
+            totalBytes = space.TotalBytes,
+            freeBytes = space.FreeBytes,
+            usedBytes = space.UsedBytes,
+            usedPercent = space.UsedPercent,
+        },
+        targets = scan.Items.Select(item => new
+        {
+            id = item.Definition.Id,
+            name = item.Definition.Name,
+            category = item.Definition.Category,
+            description = item.Definition.Description,
+            requiresAdmin = item.Definition.RequiresAdministrator,
+            defaultSelected = item.Definition.DefaultSelected,
+            sizeBytes = item.SizeBytes,
+            fileCount = item.FileCount,
+            exists = item.Exists,
+            accessible = item.Accessible,
+        }),
+    };
+
+    private async Task CleanDiskAsync(IReadOnlyList<string> ids, long totalBytes, int totalFiles)
+    {
+        try
+        {
+            var selected = new HashSet<string>(ids, StringComparer.OrdinalIgnoreCase);
+            List<CleanupTargetDefinition> definitions = CoreServices.DiskCleanup.GetTargets()
+                .Where(definition => selected.Contains(definition.Id))
+                .ToList();
+            if (definitions.Count == 0)
+            {
+                PostEventSafe("disk.clean.done", new { ok = false, message = "没有选中清理项" });
+                return;
+            }
+
+            var progress = new Progress<CleanupProgress>(item =>
+                PostEventSafe("disk.progress", new
+                {
+                    percent = item.Percent,
+                    target = item.TargetName,
+                    processedFiles = item.ProcessedFiles,
+                    totalFiles = item.TotalFiles,
+                    path = item.CurrentPath,
+                }));
+
+            CleanupResult result = await Task.Run(() =>
+                CoreServices.DiskCleanup.Clean(definitions, totalBytes, totalFiles, progress));
+
+            PostEventSafe("disk.clean.done", new
+            {
+                ok = true,
+                canceled = result.Canceled,
+                freedBytes = result.TotalFreedBytes,
+                deletedFiles = result.TotalDeletedFiles,
+                skippedFiles = result.TotalSkippedFiles,
+                warnings = result.Warnings,
+                outcomes = result.Outcomes.Select(outcome => new
+                {
+                    id = outcome.Id,
+                    name = outcome.Name,
+                    freedBytes = outcome.FreedBytes,
+                    deletedFiles = outcome.DeletedFiles,
+                    skippedFiles = outcome.SkippedFiles,
+                    error = outcome.Error,
+                }),
+            });
+        }
+        catch (Exception ex)
+        {
+            PostEventSafe("disk.clean.done", new { ok = false, message = ex.Message });
+        }
+    }
+
+    internal static void LogError(Exception exception, string source) =>
+        LogError(exception.ToString(), source);
+
+    internal static void LogError(string message, string source)
+    {
+        try
+        {
+            string dir = SigxorToolbox.Core.AppPaths.LocalDataDirectory;
+            Directory.CreateDirectory(dir);
+            File.AppendAllText(
+                Path.Combine(dir, "crash.log"),
+                $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} [WebUI:{source}]{Environment.NewLine}{message}{Environment.NewLine}{Environment.NewLine}",
+                Encoding.UTF8);
+        }
+        catch
+        {
+            // 日志写入失败不影响界面
+        }
+    }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        _hotkeyCapture?.Dispose();
+        _hotkeyCapture = null;
+        _monitorStream?.Dispose();
+        _monitorStream = null;
+        try { _shredCts?.Cancel(); _shredCts?.Dispose(); } catch { /* 退出路径 */ }
+        _shredCts = null;
+        ThemeManager.ThemeChanged -= OnThemeChanged;
+        try
+        {
+            _core.WebMessageReceived -= OnWebMessageReceived;
+        }
+        catch
+        {
+            // 进程退出路径
+        }
+        Debug.WriteLine("WebShellBridge disposed");
+    }
+}

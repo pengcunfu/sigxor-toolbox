@@ -4,7 +4,7 @@
 # widen this to a wildcard: other local tools can share a name prefix and
 # would be killed on every build.
 #
-# The WinForms host keeps its output directory open (bin/Debug or bin/Release), so
+# The host process keeps its output directory open (bin/Debug or bin/Release), so
 # the next `dotnet build` fails with MSB3027 / MSB3021 ("file is locked by
 # another process") until the old instance is gone. Closing it up front makes
 # both targets repeatable without a second run.
@@ -24,7 +24,7 @@ $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 
 if (-not $Project) {
-    $Project = Join-Path $root 'DevEnv\DevEnv.csproj'
+    $Project = Join-Path $root 'SigxorToolbox\SigxorToolbox.csproj'
 }
 
 if (-not (Test-Path $Project)) {

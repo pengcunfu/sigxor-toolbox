@@ -1,12 +1,12 @@
-# Upgrade a production DevEnv install by running the NSIS setup silently:
+﻿# Upgrade a production SigxorToolbox install by running the NSIS setup silently:
 #   backup old exe -> setup /S -> verify new exe -> start new version.
 # The setup stops the running instance, installs to the recorded InstallLocation
-# (or %LOCALAPPDATA%\Programs\DevEnv), and writes the uninstall registry keys.
+# (or %LOCALAPPDATA%\Programs\SigxorToolbox), and writes the uninstall registry keys.
 # If the new exe fails to start, the old exe is restored and started again.
 #
 # Usage:
 #   .\scripts\upgrade.ps1 -ReleaseDir publish\release
-#   .\scripts\upgrade.ps1 -Setup publish\release\DevEnv-2.3.1-win-x64-setup.exe
+#   .\scripts\upgrade.ps1 -Setup publish\release\SigxorToolbox-Setup-2.3.1-win-x64.exe
 #   .\scripts\upgrade.ps1 -ReleaseDir publish\release -DryRun
 #
 # Keep this script ASCII-only for Windows PowerShell 5.1.
@@ -55,7 +55,7 @@ function Step([string]$Message) {
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 
 # Read the exe name from the project instead of duplicating it here.
-$project = Join-Path $root 'DevEnv\DevEnv.csproj'
+$project = Join-Path $root 'SigxorToolbox\SigxorToolbox.csproj'
 [xml]$projectXml = [System.IO.File]::ReadAllText($project, [System.Text.Encoding]::UTF8)
 $assemblyName = $projectXml.Project.PropertyGroup.AssemblyName
 if (-not $assemblyName) {
@@ -71,7 +71,7 @@ if (-not $Setup) {
     if (-not (Test-Path -LiteralPath $ReleaseDir -PathType Container)) {
         Fail "release directory not found: $ReleaseDir"
     }
-    $candidates = @(Get-ChildItem -LiteralPath $ReleaseDir -Filter '*setup.exe' -File -ErrorAction SilentlyContinue |
+    $candidates = @(Get-ChildItem -LiteralPath $ReleaseDir -Filter '*-Setup-*.exe' -File -ErrorAction SilentlyContinue |
         Sort-Object LastWriteTime -Descending)
     if ($candidates.Count -eq 0) {
         Fail "setup exe not found in: $ReleaseDir"
@@ -99,20 +99,26 @@ if (-not $expectedVersion) {
 }
 
 function Get-InstallDir {
-    $regPath = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\DevEnv'
-    try {
-        $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($regPath)
-        if ($key) {
-            $loc = $key.GetValue('InstallLocation')
-            $key.Close()
-            if ($loc) {
-                return [System.IO.Path]::GetFullPath([string]$loc)
+    $regPaths = @(
+        'Software\Microsoft\Windows\CurrentVersion\Uninstall\SigxorToolbox',
+        'Software\Microsoft\Windows\CurrentVersion\Uninstall\SigxorDevEnv',
+        'Software\Microsoft\Windows\CurrentVersion\Uninstall\DevEnv'
+    )
+    foreach ($regPath in $regPaths) {
+        try {
+            $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($regPath)
+            if ($key) {
+                $loc = $key.GetValue('InstallLocation')
+                $key.Close()
+                if ($loc) {
+                    return [System.IO.Path]::GetFullPath([string]$loc)
+                }
             }
+        } catch {
+            # Try the next registry key.
         }
-    } catch {
-        # Fall back to the default per-user location.
     }
-    return (Join-Path $env:LOCALAPPDATA 'Programs\DevEnv')
+    return (Join-Path $env:LOCALAPPDATA 'Programs\SigxorToolbox')
 }
 
 $installDir = Get-InstallDir
@@ -184,7 +190,7 @@ if (Test-Path -LiteralPath $targetExe -PathType Leaf) {
 Step "running silent install: $Setup /S"
 try {
     # Do NOT use Start-Process -Wait: it also waits for child processes, and the
-    # setup starts the new DevEnv.exe, which never exits. Wait only for setup.
+    # setup starts the new SigxorToolbox.exe, which never exits. Wait only for setup.
     $setupProc = Start-Process -FilePath $Setup -ArgumentList '/S' -PassThru
     $setupProc.WaitForExit()
     $setupExit = $setupProc.ExitCode

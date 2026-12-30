@@ -1,6 +1,6 @@
 /**
  * Bridge 契约：C# 侧方法名与 DTO 的唯一对照表。
- * 修改这里时同步修改 DevEnv/WebShell/WebShellBridge.cs。
+ * 修改这里时同步修改 SigxorToolbox/WebShell/WebShellBridge.cs。
  */
 
 export type ThemeName = 'light' | 'dark'
@@ -90,7 +90,7 @@ export interface SysInfoGroup {
   items: SysInfoItem[]
 }
 
-/** 首页系统监控设置，对应 DevEnv.Core.SystemMonitor.Models.SystemMonitorSettings。 */
+/** 首页系统监控设置，对应 SigxorToolbox.Core.SystemMonitor.Models.SystemMonitorSettings。 */
 export interface SystemMonitorSettings {
   showCpu: boolean
   showMemory: boolean
